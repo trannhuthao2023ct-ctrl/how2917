@@ -28,7 +28,7 @@ function tube(p,pts,r,m){const cv=new THREE.CatmullRomCurve3(pts.map(v=>new THRE
 function loft(p,m,levels,segments=32){
  const pos=[],idx=[];
  for(let j=0;j<levels.length;j++){const L=levels[j];for(let i=0;i<segments;i++){const t=i/segments*Math.PI*2;pos.push(Math.cos(t)*L[1],L[0],Math.sin(t)*L[2]);}}
- for(let j=0;j<levels.length-1;j++)for(let i=0;i<segments;i++){const n=j*segments+i,nn=j*segments+(i+1)%segments;idx.push(n,nn,n+segments,nn,nn+segments,n+segments);}
+ for(let j=0;j<levels.length-1;j++)for(let i=0;i<segments;i++){const n=j*segments+i,nn=j*segments+(i+1)%segments;idx.push(n,n+segments,nn,nn,n+segments,nn+segments);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return part(g,m,p,0,0,0);
 }
 // Tailored torso: a continuous, tapered cloth silhouette instead of spherical body pieces.
