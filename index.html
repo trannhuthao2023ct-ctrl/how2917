@@ -92,29 +92,29 @@ ball(flowerGroup,mat(0xf3d27a),0,0,.014,.01,.01,.008);
 const arms=[];
 for(const s of [-1,1]){
  const arm=new THREE.Group();arm.position.set(s*.285,1.52,0);player.add(arm);
- loft(arm,shirt,[[0,.095,.09],[.08,.105,.10],[.19,.092,.09],[.26,.075,.075]],24);
+ loft(arm,shirt,[[0,.095,.09],[-.08,.105,.10],[-.19,.092,.09],[-.27,.075,.075]],24);
  ball(arm,skin,0,-.02,.005,.082,.09,.08);
- const fore=new THREE.Group();fore.position.set(0,-.25,.008);arm.add(fore);
- loft(fore,skin,[[0,.073,.068],[.10,.066,.061],[.24,.052,.05],[.31,.046,.045]],24);
- ball(fore,skin,0,-.31,.015,.05,.055,.05);
+ const fore=new THREE.Group();fore.position.set(0,-.26,.008);arm.add(fore);
+ loft(fore,skin,[[0,.073,.068],[-.10,.066,.061],[-.24,.052,.05],[-.31,.046,.045]],24);
+ ball(fore,skin,0,-.32,.015,.05,.055,.05);
  arms.push(arm);
- if(s===-1){part(new THREE.CylinderGeometry(.073,.073,.035,24),metal,fore,0,-.09,.005);part(new THREE.BoxGeometry(.045,.025,.012),mat(0x0d1119,.2),fore,0,-.09,.077);}
+ if(s===-1){part(new THREE.CylinderGeometry(.053,.053,.025,24),metal,fore,0,-.245,.005);part(new THREE.BoxGeometry(.045,.025,.012),mat(0x0d1119,.2),fore,0,-.245,.055);}
 }
 // Tailored trousers with a slight taper, knee shaping, folds and two articulated legs.
 const legJoints=[];
 for(const s of [-1,1]){
  const hip=new THREE.Group();hip.position.set(s*.115,.99,0);player.add(hip);
- loft(hip,pants,[[0,.115,.12],[.10,.112,.115],[.28,.098,.105],[.43,.085,.09],[.62,.075,.078],[.78,.068,.07]],28);
+ loft(hip,pants,[[0,.115,.12],[-.10,.112,.115],[-.34,.098,.105],[-.56,.085,.09],[-.78,.075,.078],[-.88,.068,.07]],28);
  // Fabric folds around knees and cuffs.
- for(let j=0;j<3;j++)tube(hip,[[-.07,.23+j*.025,.07],[-.015,.22+j*.025,.095],[.06,.235+j*.025,.07]],.006,mat(0x282b3a));
- const foot=new THREE.Group();foot.position.set(0,-.78,.045);hip.add(foot);
+ for(let j=0;j<3;j++){const fy=-.43-j*.025;tube(hip,[[-.07,fy,.07],[-.015,fy-.012,.095],[.06,fy,.07]],.006,mat(0x282b3a));}
+ const foot=new THREE.Group();foot.position.set(0,-.88,.045);hip.add(foot);
  ball(foot,shoe,0,.025,.09,.12,.075,.205);
  part(new THREE.BoxGeometry(.235,.045,.36),sole,foot,0,-.035,.095);
  ball(foot,shoe,0,.045,.225,.112,.06,.095);
  for(let j=0;j<4;j++)tube(foot,[[-.052+j*.028,.085,.08],[-.035+j*.028,.09,.14],[-.02+j*.028,.085,.19]],.004,mat(0xc2c4ce));
  legJoints.push(hip);
 }
-const monsters=[];function spawn(x,z){let g=new THREE.Group();scene.add(g);let green=mat(0x79a64c);let b=mesh(new THREE.SphereGeometry(.52,18,14),green,g,0,.55,0);b.scale.y=.82;for(let s of [-1,1]){mesh(new THREE.SphereGeometry(.12,12,10),mat(0xf4e9d9),g,s*.2,.72,.42);mesh(new THREE.SphereGeometry(.05,10,8),mat(0x19151a),g,s*.2,.72,.52)}monsters.push({g,hp:3,stun:0})}spawn(3,-7);
+const monsters=[];function spawn(x,z){let g=new THREE.Group();scene.add(g);let green=mat(0x79a64c);let b=mesh(new THREE.SphereGeometry(.36,18,14),green,g,0,.39,0);b.scale.y=.82;for(let s of [-1,1]){mesh(new THREE.SphereGeometry(.075,12,10),mat(0xf4e9d9),g,s*.14,.52,.29);mesh(new THREE.SphereGeometry(.032,10,8),mat(0x19151a),g,s*.14,.52,.35)}monsters.push({g,hp:3,stun:0})}spawn(3,-7);
 let joy={x:0,y:0},yaw=Math.PI,pitch=.18,vy=0,grounded=true,hp=100,kills=0,atk=0,moveId=null,poseId=null,lookId=null,post='ĐỨNG';
 const move=document.querySelector('#move'),knob=document.querySelector('#knob'),pose=document.querySelector('#pose'),pknob=document.querySelector('#pknob');
 function rel(e,el){let r=el.getBoundingClientRect();return{x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}}
@@ -132,6 +132,6 @@ let dir=fwd.multiplyScalar(-joy.y).add(right.multiplyScalar(joy.x));if(dir.lengt
 vy-=18*dt;player.position.y+=vy*dt;if(player.position.y<=0){player.position.y=0;vy=0;grounded=true}player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);player.position.z=THREE.MathUtils.clamp(player.position.z,-48,48);
 let sy=post==='THẤP'?.52:post==='CÚI'?.82:1;player.scale.y+=(sy-player.scale.y)*Math.min(1,dt*8);
 for(let m of monsters){let v=player.position.clone().sub(m.g.position),d=v.length();if(d>1.15&&d<24){v.y=0;v.normalize();m.g.position.addScaledVector(v,dt*1.45);m.g.rotation.y=Math.atan2(v.x,v.z)}else if(d<=1.15){hp=Math.max(0,hp-dt*8);document.querySelector('#hp').textContent='HP '+Math.round(hp);document.querySelector('#hpbar').style.width=hp+'%';if(hp===0){hp=100;player.position.set(0,0,0);document.querySelector('#hp').textContent='HP 100';document.querySelector('#hpbar').style.width='100%';toast('HỒI SINH!')}}}
-target.set(player.position.x,player.position.y+1.5,player.position.z);let dist=6.3;camera.position.lerp(new THREE.Vector3(target.x+Math.sin(yaw)*dist*Math.cos(pitch),target.y+2+Math.sin(pitch)*dist,target.z+Math.cos(yaw)*dist*Math.cos(pitch)),.16);camera.lookAt(target);document.querySelector('#n').textContent=monsters.length;renderer.render(scene,camera)}
+target.set(player.position.x,player.position.y+1.5,player.position.z);let dist=4.8;camera.position.lerp(new THREE.Vector3(target.x+Math.sin(yaw)*dist*Math.cos(pitch),target.y+.25+Math.sin(pitch)*dist,target.z+Math.cos(yaw)*dist*Math.cos(pitch)),.16);camera.lookAt(target);document.querySelector('#n').textContent=monsters.length;renderer.render(scene,camera)}
 frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
