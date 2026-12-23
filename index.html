@@ -67,12 +67,12 @@ ball(head,skin,0,-.105,.065,.145,.105,.14);
 for(const s of [-1,1])ball(head,skin,s*.204,-.005,0,.045,.075,.043);
 // Eyes, eyelids, brows, nose and subtle mouth.
 for(const s of [-1,1]){
- ball(head,mat(0xf8f4f0),s*.082,.025,.166,.046,.027,.012);
- ball(head,mat(0x44312d),s*.082,.025,.178,.022,.023,.009);
- ball(head,mat(0x17151a),s*.082,.025,.185,.012,.017,.006);
- ball(head,mat(0xffffff),s*.075,.035,.191,.006,.007,.004);
- tube(head,[[s*.13,.075,.16],[s*.085,.09,.17],[s*.04,.08,.168]],.009,hair);
- tube(head,[[s*.055,-.005,.18],[s*.065,-.045,.195],[s*.05,-.07,.188]],.008,skin);
+ ball(head,mat(0xf8f4f0),s*.082,.018,.171,.043,.027,.012);
+ ball(head,mat(0x69483d),s*.082,.018,.183,.021,.022,.009);
+ ball(head,mat(0x17151a),s*.082,.018,.190,.011,.016,.006);
+ ball(head,mat(0xffffff),s*.075,.027,.196,.005,.006,.003);
+ tube(head,[[s*.125,.063,.166],[s*.085,.078,.18],[s*.045,.068,.17]],.008,hair);
+ tube(head,[[s*.055,-.005,.181],[s*.065,-.045,.194],[s*.05,-.07,.188]],.007,skin);
 }
 ball(head,skin,0,-.015,.18,.021,.052,.028);
 ball(head,skin,0,-.057,.195,.034,.018,.018);
@@ -81,8 +81,16 @@ tube(head,[[-.045,-.12,.166],[-.02,-.13,.178],[0,-.132,.18],[.02,-.13,.178],[.04
 ball(head,hair,0,.175,-.025,.222,.16,.195);
 for(let i=0;i<68;i++){const t=i/68*Math.PI*2,x=Math.cos(t),z=Math.sin(t),y=.19+Math.sin(i*2.3)*.035;
  tube(head,[[x*.04,y,z*.04],[x*.13,y+.025,z*.13],[x*.205,y-.015,z*.17],[x*.18,y-.105,z*.18]],.009+(i%3)*.002,i%7===0?hairHi:hair);}
-for(let i=0;i<30;i++){const x=-.19+i*.013,y=.13+Math.sin(i*1.8)*.02;
- tube(head,[[x,y,.12],[x+.01,y-.06,.18],[x+.018,-.025-Math.abs(Math.sin(i*2))*.035,.19],[x+.025,-.10-Math.abs(Math.sin(i*1.4))*.025,.15]],.012,i%6===0?hairHi:hair);}
+// Separated fringe locks: keep the eye line and brows visible.
+for(let i=0;i<19;i++){
+ const x=-.16+i*.0178, sway=Math.sin(i*1.7)*.012;
+ const tipY=.075+Math.abs(Math.sin(i*2.1))*.035;
+ tube(head,[[x-.025,.19,.105],[x+sway,.145,.165],[x+sway*1.2,.105,.187],[x+.008,tipY,.18]],.008+(i%3)*.0015,i%6===0?hairHi:hair);
+}
+for(const side of [-1,1]){
+ tube(head,[[side*.17,.13,.07],[side*.19,.045,.12],[side*.18,-.055,.13],[side*.155,-.12,.105]],.014,hair);
+ tube(head,[[side*.19,.08,.015],[side*.205,-.015,.055],[side*.19,-.105,.065]],.012,hairHi);
+}
 // Signature purple flower clip at the left temple.
 const flowerGroup=new THREE.Group();flowerGroup.position.set(-.19,.055,.125);head.add(flowerGroup);
 ball(flowerGroup,mat(0xe9c1f5),0,0,0,.018,.018,.012);
