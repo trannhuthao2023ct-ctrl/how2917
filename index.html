@@ -57,6 +57,7 @@ for(const s of [-1,1]){
  ball(head,mat(0x49352f),s*.102,.047,.222,.025,.029,.012);
  ball(head,mat(0x17151a),s*.102,.047,.231,.013,.022,.008);
  ball(head,mat(0xffffff),s*.092,.06,.239,.008,.009,.005);
+ strand(head,[[s*.055,.105,.205],[s*.105,.125,.214],[s*.155,.105,.198]],.012,hair);
  strand(head,[[s*.16,.115,.198],[s*.105,.13,.211],[s*.05,.12,.204]],.012,hair);
  ball(head,skin,s*.04,-.055,.218,.018,.012,.009);
 }
@@ -88,10 +89,17 @@ collar([[-.17,.47,.19],[-.015,.43,.24],[-.055,.29,.245]]);collar([[.17,.47,.19],
 part(new THREE.BoxGeometry(.16,.15,.018),mat(0xc9cbd8),torso,.205,.06,.205);
 part(new THREE.BoxGeometry(.14,.115,.012),shirt,torso,.205,.06,.218);
 part(new THREE.BoxGeometry(.075,.035,.009),mat(0xb84650),torso,.205,.095,.228);
+const badgeCanvas=document.createElement('canvas');badgeCanvas.width=512;badgeCanvas.height=256;
+const badgeCtx=badgeCanvas.getContext('2d');badgeCtx.fillStyle='#f8f6f3';badgeCtx.fillRect(0,0,512,256);
+badgeCtx.strokeStyle='#c83b46';badgeCtx.lineWidth=12;badgeCtx.strokeRect(8,8,496,240);
+badgeCtx.fillStyle='#b52d3c';badgeCtx.textAlign='center';badgeCtx.font='bold 54px Arial';badgeCtx.fillText('TRAN TAN DANG',256,112);
+badgeCtx.font='bold 48px Arial';badgeCtx.fillText('12A2',256,190);
+const badgeTexture=new THREE.CanvasTexture(badgeCanvas);badgeTexture.colorSpace=THREE.SRGBColorSpace;
+const badgeLabel=part(new THREE.PlaneGeometry(.14,.07),new THREE.MeshBasicMaterial({map:badgeTexture,transparent:false}),torso,.205,.06,.233);
 part(new THREE.CylinderGeometry(.094,.094,.035,24),mat(0x242630,.35),arms[0],0,-.34,.01);
 part(new THREE.BoxGeometry(.065,.045,.018),mat(0x11151d,.2),arms[0],0,-.34,.105);
 const monsters=[];function spawn(x,z){let g=new THREE.Group();scene.add(g);let green=mat(0x79a64c);let b=mesh(new THREE.SphereGeometry(.52,18,14),green,g,0,.55,0);b.scale.y=.82;for(let s of [-1,1]){mesh(new THREE.SphereGeometry(.12,12,10),mat(0xf4e9d9),g,s*.2,.72,.42);mesh(new THREE.SphereGeometry(.05,10,8),mat(0x19151a),g,s*.2,.72,.52)}monsters.push({g,hp:3,stun:0})}spawn(3,-7);
-let joy={x:0,y:0},yaw=0,pitch=.18,vy=0,grounded=true,hp=100,kills=0,atk=0,moveId=null,poseId=null,lookId=null,post='ĐỨNG';
+let joy={x:0,y:0},yaw=Math.PI,pitch=.18,vy=0,grounded=true,hp=100,kills=0,atk=0,moveId=null,poseId=null,lookId=null,post='ĐỨNG';
 const move=document.querySelector('#move'),knob=document.querySelector('#knob'),pose=document.querySelector('#pose'),pknob=document.querySelector('#pknob');
 function rel(e,el){let r=el.getBoundingClientRect();return{x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}}
 function set(el,x,y){el.style.transform='translate('+x+'px,'+y+'px)'}
