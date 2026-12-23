@@ -6,20 +6,90 @@
 </style></head><body><div id="ui"><div id="top"><div class="panel"><b>TRẦN TẤN ĐĂNG</b> · 3D TEST</div><div class="panel" id="hp">HP 100</div></div><div id="info" class="panel">Quái: <b id="n">1</b><br>Hạ: <b id="k">0</b></div><div id="toast" class="panel"></div><div id="mlabel">DI CHUYỂN</div><div id="move"><div id="stick"></div><div id="knob"></div></div><div id="plabel">KÉO ĐỂ ĐỔI TƯ THẾ</div><div id="pose"><div id="posture"></div><div id="pknob"></div><button id="poseJump">NHẢY</button></div><button id="hit">ĐÁNH</button><div id="bar"><div id="hpbar"></div></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9da9b4);scene.fog=new THREE.Fog(0x9da9b4,24,75);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb8c5cf);scene.fog=new THREE.Fog(0xb8c5cf,34,95);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,120),renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xeaf1ff,0x58616c,2));let sun=new THREE.DirectionalLight(0xffe4cb,2.2);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});const floor=new THREE.Mesh(new THREE.PlaneGeometry(150,150),mat(0x627b68));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const grid=new THREE.GridHelper(150,75,0x9cab9a,0x829382);grid.position.y=.01;scene.add(grid);
+scene.add(new THREE.HemisphereLight(0xf3f7ff,0x68766b,2.25));let sun=new THREE.DirectionalLight(0xffead8,2.6);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});const floor=new THREE.Mesh(new THREE.PlaneGeometry(150,150),mat(0x78927a));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
 for(let i=0;i<55;i++){let x=(Math.random()-.5)*65,z=(Math.random()-.5)*65;if(Math.hypot(x,z)<8)continue;let t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.19,1.5,7),mat(0x604735));t.position.set(x,.75,z);t.castShadow=true;scene.add(t);let c=new THREE.Mesh(new THREE.IcosahedronGeometry(.85+Math.random()*.4,1),mat(0x3e684b));c.position.set(x,2,z);c.castShadow=true;scene.add(c)}
 function mesh(g,m,p,x,y,z){let o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
-const player=new THREE.Group();scene.add(player);const skin=mat(0xf0c8b4),shirt=mat(0xe9eaf2),tie=mat(0x171b2a),pants=mat(0x171a29),shoe=mat(0xf2f3f8),hair=mat(0x191722),flower=mat(0x9b56d6);
-mesh(new THREE.BoxGeometry(.76,.82,.38),shirt,player,0,1.47,0);mesh(new THREE.BoxGeometry(.17,.57,.05),tie,player,0,1.28,-.22);
-let face=mesh(new THREE.SphereGeometry(.32,24,20),skin,player,0,2.13,0);face.scale.set(.88,1.1,.88);
-let cap=mesh(new THREE.SphereGeometry(.35,20,14),hair,player,0,2.36,0);cap.scale.set(1,.7,.95);
-for(let i=0;i<18;i++){let a=i*Math.PI*2/18;let tuft=mesh(new THREE.ConeGeometry(.075,.25,6),hair,player,Math.sin(a)*.25,2.42,Math.cos(a)*.23);tuft.rotation.z=Math.sin(a)*.35;tuft.rotation.x=Math.cos(a)*.3}
-for(let s of [-1,1]){mesh(new THREE.SphereGeometry(.035,10,8),mat(0x19151a),player,s*.14,2.16,.28);mesh(new THREE.BoxGeometry(.28,.68,.28),pants,player,s*.22,.58,0);mesh(new THREE.BoxGeometry(.34,.14,.48),shoe,player,s*.22,.14,.08);mesh(new THREE.CylinderGeometry(.085,.11,.65,10),shirt,player,s*.48,1.48,0);mesh(new THREE.SphereGeometry(.095,12,10),skin,player,s*.49,1.1,0)}
-mesh(new THREE.SphereGeometry(.1,12,10),flower,player,-.29,2.29,.04);
+
+const player=new THREE.Group();scene.add(player);
+const skin=new THREE.MeshPhysicalMaterial({color:0xf0cdbd,roughness:.48,clearcoat:.12});
+const shirt=new THREE.MeshPhysicalMaterial({color:0xe8e8f0,roughness:.82});
+const pants=new THREE.MeshPhysicalMaterial({color:0x171a29,roughness:.88});
+const tie=mat(0x171a2a,.45),hair=new THREE.MeshStandardMaterial({color:0x17151e,roughness:.72}),hairHi=mat(0x38313f,.7);
+const shoe=new THREE.MeshPhysicalMaterial({color:0xf5f4f6,roughness:.62}),sole=mat(0xbfc2ce,.7),flower=new THREE.MeshPhysicalMaterial({color:0x9848ce,roughness:.42,clearcoat:.3});
+function part(g,m,p,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+function ball(p,m,x,y,z,sx,sy,sz){return part(new THREE.SphereGeometry(1,32,24),m,p,x,y,z,sx,sy,sz)}
+function capsule(p,m,x,y,z,r,len){return part(new THREE.CapsuleGeometry(r,len,8,16),m,p,x,y,z)}
+function strand(p,pts,r,m){const curve=new THREE.CatmullRomCurve3(pts.map(v=>new THREE.Vector3(...v)));return part(new THREE.TubeGeometry(curve,16,r,7,false),m,p,0,0,0)}
+// Legs: rounded trousers, knees, lower legs and detailed sneakers.
+const legJoints=[];
+for(const s of [-1,1]){
+ const hip=new THREE.Group();hip.position.set(s*.205,.92,0);player.add(hip);
+ capsule(hip,pants,0,-.2,0,.145,.28);ball(hip,pants,0,-.4,0,.14,.15,.14);capsule(hip,pants,0,-.65,0,.105,.38);
+ ball(hip,mat(0x303142),s*.012,-.54,.094,.018,.19,.012);
+ const foot=new THREE.Group();foot.position.set(0,-.91,.10);hip.add(foot);
+ part(new THREE.BoxGeometry(.25,.13,.43),shoe,foot,0,.025,.09);
+ part(new THREE.BoxGeometry(.26,.045,.445),sole,foot,0,-.045,.09);
+ ball(foot,shoe,0,.05,.235,.125,.07,.12);
+ for(let i=0;i<4;i++)strand(foot,[[-.075+i*.05,.105,.12],[-.055+i*.05,.11,.2],[-.035+i*.05,.105,.29]],.007,mat(0xc6c8d1));
+ legJoints.push(hip);
+}
+// Tailored torso and articulated arms.
+const torso=new THREE.Group();torso.position.y=1.34;player.add(torso);
+part(new THREE.CapsuleGeometry(.315,.49,10,28),shirt,torso,0,.18,0,1.04,1,.68);
+const arms=[];
+for(const s of [-1,1]){
+ const arm=new THREE.Group();arm.position.set(s*.43,.39,0);torso.add(arm);
+ ball(torso,shirt,s*.35,.34,0,.17,.19,.17);
+ capsule(arm,shirt,0,-.18,0,.092,.25);ball(arm,skin,0,-.39,.025,.082,.095,.085);ball(arm,skin,0,-.47,.035,.073,.09,.07);
+ part(new THREE.CylinderGeometry(.094,.094,.04,24),shirt,arm,0,-.34,0);
+ arms.push(arm);
+}
+ball(player,skin,0,1.96,0,.105,.17,.105);
+const head=new THREE.Group();head.position.set(0,2.22,.015);player.add(head);
+ball(head,skin,0,0,0,.245,.315,.225);ball(head,skin,0,-.105,.075,.19,.15,.17);
+for(const s of [-1,1]){
+ ball(head,skin,s*.244,-.015,0,.055,.085,.06);
+ ball(head,mat(0xfaf8f6),s*.102,.047,.207,.059,.035,.018);
+ ball(head,mat(0x49352f),s*.102,.047,.222,.025,.029,.012);
+ ball(head,mat(0x17151a),s*.102,.047,.231,.013,.022,.008);
+ ball(head,mat(0xffffff),s*.092,.06,.239,.008,.009,.005);
+ strand(head,[[s*.16,.115,.198],[s*.105,.13,.211],[s*.05,.12,.204]],.012,hair);
+ ball(head,skin,s*.04,-.055,.218,.018,.012,.009);
+}
+ball(head,skin,0,-.008,.218,.027,.062,.035);ball(head,skin,0,-.055,.244,.038,.026,.025);
+strand(head,[[-.055,-.137,.207],[-.025,-.145,.22],[0,-.147,.222],[.025,-.145,.22],[.055,-.137,.207]],.007,mat(0x9c625e));
+ball(head,mat(0xc9827d),0,-.132,.216,.044,.012,.012);
+// Layered hair cap and dozens of swept locks, not a single block.
+ball(head,hair,0,.205,-.012,.263,.205,.235);
+for(let i=0;i<46;i++){
+ const ang=i/46*Math.PI*2,x=Math.cos(ang),z=Math.sin(ang),y=.25+Math.sin(i*2.17)*.045;
+ strand(head,[[x*.06,y,z*.06],[x*.18,y+.025,z*.17],[x*.255,y-.035,z*.20],[x*.22,y-.13,z*.22]],.015+(i%3)*.002,i%6===0?hairHi:hair);
+}
+for(let i=0;i<23;i++){
+ const x=-.22+i*.02,y=.16+Math.sin(i*1.7)*.025;
+ strand(head,[[x,y,.16],[x+.015,y-.09,.23],[x+Math.sin(i)*.025,-.015-Math.abs(Math.sin(i*2))*.07,.235],[x+.02,-.12-Math.abs(Math.sin(i*1.4))*.035,.20]],.019,i%5===0?hairHi:hair);
+}
+// Purple flower hair clip.
+const flowerGroup=new THREE.Group();flowerGroup.position.set(-.225,.12,.18);head.add(flowerGroup);
+ball(flowerGroup,mat(0xe5b5f3),0,0,0,.027,.027,.018);
+for(let i=0;i<5;i++){const ang=i*Math.PI*2/5;const p=ball(flowerGroup,flower,Math.cos(ang)*.052,Math.sin(ang)*.052,.004,.035,.055,.014);p.rotation.z=-ang;}
+ball(flowerGroup,mat(0xf5d37a),0,0,.018,.014,.014,.01);
+// Tie, collar, shirt buttons, pocket and school badge.
+part(new THREE.BoxGeometry(.07,.075,.035),tie,torso,0,.43,.205);
+const tieShape=new THREE.Shape();tieShape.moveTo(-.035,.39);tieShape.lineTo(.035,.39);tieShape.lineTo(.055,.12);tieShape.lineTo(0,.075);tieShape.lineTo(-.055,.12);tieShape.closePath();
+const tieMesh=part(new THREE.ShapeGeometry(tieShape),tie,torso,0,0,.215);tieMesh.material.side=THREE.DoubleSide;
+for(const y of [.31,.22,.13,.04,-.05])ball(torso,mat(0x858797),0,y,.214,.008,.008,.006);
+function collar(points){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));g.setIndex([0,1,2]);g.computeVertexNormals();const m=shirt.clone();m.side=THREE.DoubleSide;torso.add(new THREE.Mesh(g,m))}
+collar([[-.17,.47,.19],[-.015,.43,.24],[-.055,.29,.245]]);collar([[.17,.47,.19],[.015,.43,.24],[.055,.29,.245]]);
+part(new THREE.BoxGeometry(.16,.15,.018),mat(0xc9cbd8),torso,.205,.06,.205);
+part(new THREE.BoxGeometry(.14,.115,.012),shirt,torso,.205,.06,.218);
+part(new THREE.BoxGeometry(.075,.035,.009),mat(0xb84650),torso,.205,.095,.228);
+part(new THREE.CylinderGeometry(.094,.094,.035,24),mat(0x242630,.35),arms[0],0,-.34,.01);
+part(new THREE.BoxGeometry(.065,.045,.018),mat(0x11151d,.2),arms[0],0,-.34,.105);
 const monsters=[];function spawn(x,z){let g=new THREE.Group();scene.add(g);let green=mat(0x79a64c);let b=mesh(new THREE.SphereGeometry(.52,18,14),green,g,0,.55,0);b.scale.y=.82;for(let s of [-1,1]){mesh(new THREE.SphereGeometry(.12,12,10),mat(0xf4e9d9),g,s*.2,.72,.42);mesh(new THREE.SphereGeometry(.05,10,8),mat(0x19151a),g,s*.2,.72,.52)}monsters.push({g,hp:3,stun:0})}spawn(3,-7);
 let joy={x:0,y:0},yaw=0,pitch=.18,vy=0,grounded=true,hp=100,kills=0,atk=0,moveId=null,poseId=null,lookId=null,post='ĐỨNG';
 const move=document.querySelector('#move'),knob=document.querySelector('#knob'),pose=document.querySelector('#pose'),pknob=document.querySelector('#pknob');
@@ -34,7 +104,7 @@ document.querySelector('#hit').addEventListener('pointerdown',e=>{e.preventDefau
 const clock=new THREE.Clock(),target=new THREE.Vector3();function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.035);atk=Math.max(0,atk-dt);
 let fwd=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
 // joystick screen-up is negative Y; negate it so UP always means forward, DOWN means backward.
-let dir=fwd.multiplyScalar(-joy.y).add(right.multiplyScalar(joy.x));if(dir.length()>1)dir.normalize();let speed=post==='THẤP'?1.25:post==='CÚI'?2.1:4.1;player.position.addScaledVector(dir,speed*dt);if(dir.lengthSq()>.01)player.rotation.y=Math.atan2(-dir.x,-dir.z);
+let dir=fwd.multiplyScalar(-joy.y).add(right.multiplyScalar(joy.x));if(dir.length()>1)dir.normalize();let speed=post==='THẤP'?1.25:post==='CÚI'?2.1:4.1;player.position.addScaledVector(dir,speed*dt);if(dir.lengthSq()>.01){player.rotation.y=Math.atan2(dir.x,dir.z);arms[0].rotation.x=-.25;arms[1].rotation.x=.25;}else{arms[0].rotation.x=0;arms[1].rotation.x=0;}
 vy-=18*dt;player.position.y+=vy*dt;if(player.position.y<=0){player.position.y=0;vy=0;grounded=true}player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);player.position.z=THREE.MathUtils.clamp(player.position.z,-48,48);
 let sy=post==='THẤP'?.52:post==='CÚI'?.82:1;player.scale.y+=(sy-player.scale.y)*Math.min(1,dt*8);
 for(let m of monsters){let v=player.position.clone().sub(m.g.position),d=v.length();if(d>1.15&&d<24){v.y=0;v.normalize();m.g.position.addScaledVector(v,dt*1.45);m.g.rotation.y=Math.atan2(v.x,v.z)}else if(d<=1.15){hp=Math.max(0,hp-dt*8);document.querySelector('#hp').textContent='HP '+Math.round(hp);document.querySelector('#hpbar').style.width=hp+'%';if(hp===0){hp=100;player.position.set(0,0,0);document.querySelector('#hp').textContent='HP 100';document.querySelector('#hpbar').style.width='100%';toast('HỒI SINH!')}}}
