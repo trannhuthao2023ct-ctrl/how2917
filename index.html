@@ -59,8 +59,8 @@ part(new THREE.PlaneGeometry(.11,.055),new THREE.MeshBasicMaterial({map:badgeTex
 ball(player,skin,0,1.72,0,.075,.12,.075);
 const head=new THREE.Group();head.position.set(0,1.91,.012);player.add(head);
 const headGeo=new THREE.SphereGeometry(1,40,32);
-const hp=headGeo.attributes.position;
-for(let i=0;i<hp.count;i++){let x=hp.getX(i),y=hp.getY(i),z=hp.getZ(i);let taper=1-.16*Math.max(0,-y);hp.setXYZ(i,x*.205*taper,y*.265,z*.185);}
+const headPos=headGeo.attributes.position;
+for(let i=0;i<headPos.count;i++){let x=headPos.getX(i),y=headPos.getY(i),z=headPos.getZ(i);let taper=1-.16*Math.max(0,-y);headPos.setXYZ(i,x*.205*taper,y*.265,z*.185);}
 headGeo.computeVertexNormals();part(headGeo,skin,head,0,0,0);
 // Jaw/chin and ears.
 ball(head,skin,0,-.105,.065,.145,.105,.14);
