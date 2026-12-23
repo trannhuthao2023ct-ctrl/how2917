@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tu Tiên 3D — Sơn Môn Khởi Nguyên</title>
+<style>
+:root{--gold:#d7bb82;--glass:rgba(12,18,22,.72);--line:rgba(224,205,160,.28);--text:#eee9dc}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a20;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.panel{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:13px;padding:10px 13px;box-shadow:0 8px 28px #0003}.brand{font-size:13px;letter-spacing:.14em;color:var(--gold)}.realm{font-size:18px;font-weight:650;margin-top:3px}.bars{width:min(220px,42vw);margin-top:7px}.barrow{display:flex;justify-content:space-between;font-size:11px;color:#d9d4c7;margin:4px 0}.track{height:7px;border-radius:10px;background:#ffffff20;overflow:hidden}.fill{height:100%;width:100%;border-radius:10px;transition:width .2s}.hp{background:linear-gradient(90deg,#8b3432,#d86c55)}.qi{background:linear-gradient(90deg,#3a8e9a,#83d4c6)}.rightTop{font-size:12px;text-align:right;color:#ded8c8}.hint{position:absolute;left:50%;top:17%;transform:translateX(-50%);font-size:12px;color:#f4e6c4;text-shadow:0 2px 8px #000;white-space:nowrap;opacity:.8}.bottom{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;padding:0 16px;gap:12px}.joyWrap{width:124px;height:124px;position:relative;pointer-events:auto;border-radius:50%;background:#18252bbd;border:1px solid #d5c49a55;box-shadow:inset 0 0 20px #0006;touch-action:none}.joyKnob{position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#e6dcc7,#a99c82);border:2px solid #fff8;box-shadow:0 3px 12px #0008}.actions{display:flex;gap:9px;align-items:flex-end;pointer-events:auto}.act{border:1px solid #e5d1a477;color:#f3e9d6;background:linear-gradient(145deg,#33434aee,#10191eee);border-radius:50%;width:58px;height:58px;font-size:11px;font-weight:650;letter-spacing:.04em;box-shadow:0 5px 18px #0007;touch-action:manipulation}.act.primary{width:68px;height:68px;border-color:#e0bf7a;background:linear-gradient(145deg,#876b3d,#41321f);color:#fff4d8}.act:active{transform:scale(.94)}#toast{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);padding:10px 15px;background:#111c22e8;border:1px solid var(--line);border-radius:12px;font-size:13px;opacity:0;transition:opacity .25s;white-space:nowrap}#cross{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#f3e3b5;opacity:.55;transform:translate(-50%,-50%)}#loading{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#17252d,#11191e);z-index:5;color:#e7d8b2;letter-spacing:.12em;font-size:13px}#loading small{display:block;margin-top:9px;color:#aab4ad;letter-spacing:0;text-align:center}
+@media(min-width:800px){.joyWrap{width:142px;height:142px}.act{width:62px;height:62px}.act.primary{width:74px;height:74px}.bottom{padding:0 28px 18px}.hint{top:14%}}
+</style>
+</head>
+<body>
+<div id="loading">ĐANG KHAI MỞ SƠN MÔN<small>Khởi tạo thế giới tu tiên 3D…</small></div>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="brand">SƠN MÔN · KHỞI NGUYÊN</div><div class="realm" id="realm">Luyện Khí · Tầng 1</div><div class="bars"><div class="barrow"><span>Sinh lực</span><span id="hpText">100 / 100</span></div><div class="track"><div class="fill hp" id="hpBar"></div></div><div class="barrow"><span>Linh lực</span><span id="qiText">35 / 100</span></div><div class="track"><div class="fill qi" id="qiBar" style="width:35%"></div></div></div></div>
+  <div class="panel rightTop"><div id="weather">Sáng sớm · Sương núi</div><div style="color:var(--gold);margin-top:5px" id="level">Linh căn: chưa định</div></div>
+ </div>
+ <div class="hint">WASD / joystick · Kéo màn hình để xoay camera</div><div id="cross"></div><div id="toast"></div>
+ <div class="bottom"><div><div style="font-size:10px;letter-spacing:.15em;margin:0 0 7px 5px;color:#e6d9bc">DI CHUYỂN</div><div class="joyWrap" id="joy"><div class="joyKnob" id="knob"></div></div></div>
+ <div class="actions"><button class="act" id="meditate">TĨNH TÂM</button><button class="act" id="skill">LINH CHƯỞNG</button><button class="act primary" id="attack">XUẤT KIẾM</button></div></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb0);scene.fog=new THREE.FogExp2(0x9aaeb0,.0035);
+const camera=new THREE.PerspectiveCamera(56,innerWidth/innerHeight,.1,900);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc7dce0,0x394238,1.55));
+const sun=new THREE.DirectionalLight(0xffe2b8,2.15);sun.position.set(-90,140,70);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-110;sun.shadow.camera.right=110;sun.shadow.camera.top=110;sun.shadow.camera.bottom=-110;sun.shadow.bias=-.00025;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9cb7c4,.55);fill.position.set(80,50,-100);scene.add(fill);
+const mat=(color,rough=.85,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const groundMat=mat(0x536b4c,1),stoneMat=mat(0x777b76,.95),darkStone=mat(0x464e4c,.92),wood=mat(0x49382b,.84),woodLight=mat(0x70533a,.78),roofMat=mat(0x303c3c,.72),cloth=mat(0xddd5c3,.88),robeMat=mat(0x34434a,.9),skin=mat(0xc49b7d,.82),hair=mat(0x171b20,.55),gold=mat(0xb4945b,.48,.55),leaf=mat(0x3e5942,1),leaf2=mat(0x52694a,1);
+function mesh(g,m,parent=scene){const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function box(w,h,d,m,x,y,z,parent=scene){const o=mesh(new THREE.BoxGeometry(w,h,d),m,parent);o.position.set(x,y,z);return o}
+function cyl(rt,rb,h,m,x,y,z,parent=scene,n=12){const o=mesh(new THREE.CylinderGeometry(rt,rb,h,n),m,parent);o.position.set(x,y,z);return o}
+function sphere(rx,ry,rz,m,x,y,z,parent=scene){const o=mesh(new THREE.SphereGeometry(1,18,14),m,parent);o.scale.set(rx,ry,rz);o.position.set(x,y,z);return o}
+function heightAt(x,z){return .8*Math.sin(x*.035)*Math.cos(z*.028)+.45*Math.sin(z*.07+x*.018)}
+const N=150, size=260, verts=[],inds=[],uv=[];
+for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){const x=(ix/N-.5)*size,z=(iz/N-.5)*size;let h=heightAt(x,z);h+=Math.max(0,1-Math.abs(x+75)/65)*Math.max(0,1-Math.abs(z+75)/75)*17;h+=Math.max(0,1-Math.abs(x-95)/55)*Math.max(0,1-Math.abs(z+100)/85)*24;verts.push(x,h,z);uv.push(ix/N*8,iz/N*8)}
+for(let iz=0;iz<N;iz++)for(let ix=0;ix<N;ix++){let a=iz*(N+1)+ix,b=a+1,c=a+N+1,d=c+1;inds.push(a,c,b,b,c,d)}
+const terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));terrainGeo.setIndex(inds);terrainGeo.computeVertexNormals();const terrain=mesh(terrainGeo,groundMat);terrain.receiveShadow=true;
+function makeTree(x,z,scale=1,pine=true){const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(scale);scene.add(g);cyl(.22,.34,4.8,wood,0,2.4,0,g,9);if(pine){for(let i=0;i<5;i++){const h=3.5+i*.45,rad=2.3-i*.29;const c=mesh(new THREE.ConeGeometry(rad,h,11,3),i%2?leaf:leaf2,g);c.position.y=3.4+i*1.65;c.rotation.y=i*.4}}else{for(let i=0;i<7;i++){const a=i*2.4,r=1.4+(i%3)*.3;sphere(1.7,1.5,1.7,i%2?leaf:leaf2,Math.cos(a)*r,5.7+(i%3)*.7,Math.sin(a)*r,g)}}return g}
+for(let i=0;i<70;i++){let a=i*2.399,r=54+(i%9)*7,x=Math.cos(a)*r,z=Math.sin(a)*r-38;if(Math.abs(x)<17&&z>-100&&z<-20)continue;makeTree(x,z,.75+(i%5)*.12,i%4!==0)}
+function makeRock(x,y,z,s=1){const g=new THREE.DodecahedronGeometry(1,2);const o=mesh(g,stoneMat);o.position.set(x,y,z);o.scale.set(s*1.3,s*.8,s);o.rotation.set(.2*x,.13*z,.1*x);return o}
+for(let i=0;i<36;i++){let a=i*2.4,r=50+(i%6)*8,x=Math.cos(a)*r,z=Math.sin(a)*r-45;makeRock(x,heightAt(x,z)+.8,z,.8+(i%4)*.5)}
+// Ancient mountain ridges
+for(let i=0;i<9;i++){const x=-130+i*32,z=-145-(i%3)*18;const m=mesh(new THREE.ConeGeometry(28+(i%3)*9,60+(i%4)*17,9,4),mat(i%2?0x68736f:0x596762,1));m.position.set(x,22,z);m.rotation.z=(i%2?-.08:.07)}
+// Stone path and stairs
+for(let i=0;i<22;i++){const z=35-i*6.3,x=Math.sin(i*.55)*1.6;const p=box(4.3+(i%3)*.4,.34,4.8,stoneMat,x,heightAt(x,z)+.23,z);p.rotation.y=Math.sin(i)*.12}
+for(let i=0;i<4;i++)box(19-i*1.8,.7,3.2,stoneMat,0,1.1+i*.7,-75-i*2.8);
+// Mountain sect gate, wood structure and tiled roof
+const gateZ=-91;
+box(28,1.3,8,darkStone,0,heightAt(0,gateZ)+.7,gateZ);
+for(const x of [-10.5,10.5]){box(1.45,17,1.6,wood,x,9.4,gateZ);box(2.1,.45,2.2,gold,x,17.8,gateZ);box(1.9,1.2,1.9,woodLight,x,19,gateZ)}
+box(26,1.25,2.3,woodLight,0,18.5,gateZ);box(30,.8,5,roofMat,0,20.1,gateZ);
+for(let i=0;i<13;i++){const tile=box(2.25,.24,5.6,roofMat,-13.5+i*2.25,20.55,gateZ);tile.rotation.z=(i-6)*-.008}
+for(const x of [-13.8,13.8]){const e=box(2.4,.45,6,woodLight,x,20.4,gateZ);e.rotation.z=x<0?-.08:.08}
+box(8,1.6,.5,woodLight,0,15.6,gateZ-.9);box(6,.18,.12,gold,0,15.6,gateZ-1.2);
+for(const x of [-7,7]){box(.38,2.3,.38,woodLight,x,14.8,gateZ-.9)}
+// Temple behind the gate
+const tz=-122;
+box(32,1.8,25,darkStone,0,heightAt(0,tz)+.9,tz);
+for(const x of [-12,-4,4,12])for(const z of [tz-8,tz+8])cyl(.58,.7,14,wood,x,8,z,scene,14);
+box(29,1.2,19,wood,0,14,tz);box(36,1.2,26,roofMat,0,15.2,tz);
+for(let i=0;i<17;i++){const tile=box(2.1,.2,28,roofMat,-17+i*2.12,15.75,tz);tile.rotation.z=(i-8)*-.004}
+box(8,8,.55,woodLight,0,5,tz+12.7);box(6,.4,.2,gold,0,8.2,tz+12.35);
+// Lanterns
+function lantern(x,z){const y=heightAt(x,z);cyl(.13,.16,4,wood,x,y+2,z);box(1.15,1.25,1.15,mat(0x6b4d32,.65),x,y+4.5,z);const glow=mesh(new THREE.SphereGeometry(.42,12,10),new THREE.MeshBasicMaterial({color:0xffc879}),scene);glow.position.set(x,y+4.5,z);const l=new THREE.PointLight(0xffbd70,1.1,17);l.position.copy(glow.position);scene.add(l);box(1.45,.18,1.45,woodLight,x,y+5.25,z)}
+lantern(-15,-82);lantern(15,-82);
+// Player rig
+const player=new THREE.Group();scene.add(player);player.position.set(0,heightAt(0,23),23);
+const rig=new THREE.Group();player.add(rig);
+const torso=new THREE.Group();rig.add(torso);
+const robe=mesh(new THREE.CylinderGeometry(.42,.63,1.22,24,3,true),robeMat,torso);robe.position.y=1.12;robe.rotation.y=.08;
+const inner=mesh(new THREE.CylinderGeometry(.18,.26,1.18,16),cloth,torso);inner.position.set(0,1.13,.05);
+const collar=mesh(new THREE.TorusGeometry(.25,.055,8,24),gold,torso);collar.position.set(0,1.72,.02);collar.rotation.x=Math.PI/2;
+box(.7,.1,.1,gold,0,.55,.43,torso);
+const belt=mesh(new THREE.TorusGeometry(.48,.045,8,32),woodLight,torso);belt.position.y=.78;belt.rotation.x=Math.PI/2;
+const sash=mesh(new THREE.BoxGeometry(.18,.9,.08),cloth,torso);sash.position.set(.35,.45,.44);sash.rotation.z=-.18;
+const neck=cyl(.14,.15,.24,skin,0,1.82,0,torso,16);
+sphere(.25,.31,.23,skin,0,2.15,.02,torso);
+const face=mat(0x8e6a57,.9);sphere(.06,.075,.035,face,-.095,2.17,.225,torso);sphere(.06,.075,.035,face,.095,2.17,.225,torso);
+for(const x of [-.09,.09])sphere(.027,.035,.018,mat(0x211d1a,.4),x,2.21,.245,torso);
+sphere(.035,.025,.03,skin,0,2.08,.245,torso);
+const hairCap=sphere(.255,.18,.245,hair,0,2.36,-.005,torso);
+for(let i=0;i<9;i++){const lock=mesh(new THREE.CapsuleGeometry(.025,.28,3,6),hair,torso);const a=i/9*Math.PI*2;lock.position.set(Math.cos(a)*.21,2.23,Math.sin(a)*.19);lock.rotation.z=Math.cos(a)*-.2;lock.rotation.x=Math.sin(a)*.2}
+const topknot=mesh(new THREE.CapsuleGeometry(.055,.3,4,8),hair,torso);topknot.position.set(0,2.61,-.08);topknot.rotation.z=-.18;
+const arms=[];
+for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.49,1.55,0);torso.add(arm);const sleeve=mesh(new THREE.CapsuleGeometry(.16,.42,4,10),robeMat,arm);sleeve.rotation.z=side*-.25;sleeve.position.y=-.27;const hand=sphere(.105,.12,.1,skin,side*.025,-.66,.02,arm);arms.push(arm)}
+const legs=[];
+for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.23,.53,0);rig.add(leg);const pants=mesh(new THREE.CapsuleGeometry(.19,.52,4,10),mat(0x242c30,.95),leg);pants.position.y=-.25;const boot=mesh(new THREE.CylinderGeometry(.17,.2,.32,12),wood,leg);boot.position.set(0,-.68,.07);legs.push(leg)}
+// Sword sheath on back
+const sheath=mesh(new THREE.CylinderGeometry(.045,.07,1.45,10),wood,rig);sheath.position.set(.38,1.25,-.28);sheath.rotation.z=-.42;
+const blade=mesh(new THREE.CylinderGeometry(.018,.035,1.35,8),gold,rig);blade.position.set(.38,1.3,-.33);blade.rotation.z=-.42;
+// Spirit wolf
+const enemy=new THREE.Group();scene.add(enemy);enemy.position.set(8,heightAt(8,-1),-1);
+const wolfMat=mat(0x555e59,.65),glowMat=new THREE.MeshStandardMaterial({color:0x8bd7c9,emissive:0x276e69,emissiveIntensity:1.5,roughness:.3});
+sphere(.72,.42,1.05,wolfMat,0,.85,0,enemy);sphere(.46,.38,.48,wolfMat,0,1.05,.85,enemy);for(const s of [-1,1]){const ear=mesh(new THREE.ConeGeometry(.16,.48,8),wolfMat,enemy);ear.position.set(s*.28,1.42,.78);ear.rotation.z=s*-.28;sphere(.075,.07,.04,glowMat,s*.19,1.12,1.25,enemy)}
+const tail=mesh(new THREE.CapsuleGeometry(.12,.65,4,8),wolfMat,enemy);tail.position.set(0,1.08,-1.02);tail.rotation.x=-.7;
+const wolfLegs=[];for(const x of [-.42,.42])for(const z of [-.62,.62]){const l=mesh(new THREE.CapsuleGeometry(.12,.5,3,8),wolfMat,enemy);l.position.set(x,.38,z);wolfLegs.push(l)}
+let hp=100,qi=35,realm=1,enemyHp=100,attackCd=0,skillCd=0,meditating=false,jumpV=0,onGround=true,walk=0;
+function updateHud(){$('hpText').textContent=Math.round(hp)+' / 100';$('qiText').textContent=Math.round(qi)+' / 100';$('hpBar').style.width=hp+'%';$('qiBar').style.width=qi+'%';$('realm').textContent='Luyện Khí · Tầng '+realm;$('level').textContent='Yêu thú: '+Math.max(0,Math.ceil(enemyHp))+' sinh lực'}
+let toastTimer;function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.opacity=0,1700)}
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')meditateNow();if(e.code==='KeyF')attackNow();if(e.code==='KeyQ')castSkill();if(e.code==='Space'&&onGround){jumpV=7;onGround=false}});addEventListener('keyup',e=>keys[e.code]=false);
+let joy={x:0,y:0},joyActive=false;const joyEl=$('joy'),knob=$('knob');
+function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),k=Math.min(1,max/(len||1));joy.x=dx*k/max;joy.y=dy*k/max;knob.style.left=(50+joy.x*34)+'%';knob.style.top=(50+joy.y*34)+'%'}
+joyEl.addEventListener('pointerdown',e=>{joyActive=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(joyActive)joyMove(e)});function joyEnd(){joyActive=false;joy.x=joy.y=0;knob.style.left='50%';knob.style.top='50%'}joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+let camYaw=0,camPitch=.24,drag=null;renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;camYaw-=(e.clientX-drag.x)*.005;camPitch=THREE.MathUtils.clamp(camPitch+(e.clientY-drag.y)*.003,-.05,.75);drag.x=e.clientX;drag.y=e.clientY});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{camera.userData.dist=THREE.MathUtils.clamp((camera.userData.dist||8)+e.deltaY*.008,5,14)},{passive:true});camera.userData.dist=8.5;
+function meditateNow(){if(meditating)return;meditating=true;toast('Tĩnh tâm hấp thu linh khí…');setTimeout(()=>{qi=Math.min(100,qi+24);if(qi>=100&&realm<9){realm++;qi=20;toast('Đột phá! Luyện Khí tầng '+realm)}else toast('+24 linh lực');meditating=false;updateHud()},2100)}
+function attackNow(){if(attackCd>0)return;attackCd=.55;rig.rotation.y+=0;toast('Kiếm khí xuất chiêu');const d=player.position.distanceTo(enemy.position);if(d<4.4){enemyHp-=24;enemy.position.x+=Math.sign(enemy.position.x-player.position.x)*.7;if(enemyHp<=0){enemyHp=0;toast('Yêu thú bị đánh bại · + linh thạch');qi=Math.min(100,qi+12);setTimeout(()=>{enemyHp=100;enemy.position.set(player.position.x+9,heightAt(player.position.x+9,player.position.z-3),player.position.z-3)},3500)}}updateHud()}
+function castSkill(){if(skillCd>0)return;if(qi<18){toast('Linh lực không đủ');return}qi-=18;skillCd=1.2;toast('Thanh Mộc Linh Chưởng!');const d=player.position.distanceTo(enemy.position);if(d<10){enemyHp-=38;if(enemyHp<=0){enemyHp=0;qi=Math.min(100,qi+15);toast('Linh chưởng trúng đích!')}}const pulse=mesh(new THREE.SphereGeometry(1,20,16),new THREE.MeshBasicMaterial({color:0x8be0c7,transparent:true,opacity:.35,wireframe:true}));pulse.position.copy(player.position).add(new THREE.Vector3(0,1.2,0));pulse.scale.setScalar(.5);let t=0;function expand(){t+=.06;pulse.scale.setScalar(.5+t*3);pulse.material.opacity=Math.max(0,.35-t*.07);if(t<5)requestAnimationFrame(expand);else{scene.remove(pulse);pulse.geometry.dispose();pulse.material.dispose()}}expand();updateHud()}
+$('attack').onclick=attackNow;$('skill').onclick=castSkill;$('meditate').onclick=meditateNow;
+let last=performance.now();const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);attackCd=Math.max(0,attackCd-dt);skillCd=Math.max(0,skillCd-dt);
+let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,iz=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy.y;const input=new THREE.Vector2(ix,iz);if(input.length()>1)input.normalize();const speed=keys.ShiftLeft?7.8:4.8;const forward=new THREE.Vector3(Math.sin(camYaw),0,Math.cos(camYaw)),right=new THREE.Vector3(forward.z,0,-forward.x);const move=right.multiplyScalar(input.x).add(forward.multiplyScalar(-input.y));if(move.lengthSq()>.001){move.normalize();player.position.addScaledVector(move,speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-110,110);player.position.z=THREE.MathUtils.clamp(player.position.z,-135,110);player.rotation.y=Math.atan2(move.x,move.z);walk+=dt*speed*1.7;rig.position.y=Math.abs(Math.sin(walk))*0.055;legs[0].rotation.x=Math.sin(walk)*.52;legs[1].rotation.x=-Math.sin(walk)*.52;arms[0].rotation.x=-Math.sin(walk)*.35;arms[1].rotation.x=Math.sin(walk)*.35}else{rig.position.y=THREE.MathUtils.lerp(rig.position.y,0,dt*8);legs.forEach(l=>l.rotation.x=THREE.MathUtils.lerp(l.rotation.x,0,dt*8));arms.forEach(a=>a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,0,dt*8))}
+if(!onGround){jumpV-=18*dt;player.position.y+=jumpV*dt;if(player.position.y<=heightAt(player.position.x,player.position.z)){player.position.y=heightAt(player.position.x,player.position.z);jumpV=0;onGround=true}}else player.position.y=heightAt(player.position.x,player.position.z);
+const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);wolfLegs.forEach((l,i)=>l.rotation.x=Math.sin(clock.elapsedTime*5+i%2*Math.PI)*.25);
+if(enemy.position.distanceTo(player.position)<2.25&&Math.random()<dt*.7){hp=Math.max(0,hp-5);updateHud();if(hp===0){toast('Bạn đã trọng thương · hãy tĩnh tâm');hp=100;player.position.set(0,heightAt(0,23),23);updateHud()}}
+const target=player.position.clone().add(new THREE.Vector3(0,1.35,0));const dist=camera.userData.dist;const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,target.y+2.4+Math.sin(camPitch)*dist,target.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target);
+renderer.render(scene,camera)}
+updateHud();animate();$('loading').style.display='none';
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))});
+</script>
+</body></html>
