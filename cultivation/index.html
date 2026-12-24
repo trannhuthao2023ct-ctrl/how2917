@@ -31,7 +31,35 @@ scene.add(new THREE.HemisphereLight(0xc7dce0,0x394238,1.55));
 const sun=new THREE.DirectionalLight(0xffe2b8,2.15);sun.position.set(-90,140,70);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-110;sun.shadow.camera.right=110;sun.shadow.camera.top=110;sun.shadow.camera.bottom=-110;sun.shadow.bias=-.00025;scene.add(sun);
 const fill=new THREE.DirectionalLight(0x9cb7c4,.55);fill.position.set(80,50,-100);scene.add(fill);
 const mat=(color,rough=.85,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
-const groundMat=mat(0x536b4c,1),stoneMat=mat(0x777b76,.95),darkStone=mat(0x464e4c,.92),wood=mat(0x49382b,.84),woodLight=mat(0x70533a,.78),roofMat=mat(0x303c3c,.72),cloth=mat(0xddd5c3,.88),robeMat=mat(0x34434a,.9),skin=mat(0xc49b7d,.82),hair=mat(0x171b20,.55),gold=mat(0xb4945b,.48,.55),leaf=mat(0x3e5942,1),leaf2=mat(0x52694a,1);
+function makeSurfaceMaps(baseHex,kind){
+ const size=512,c=document.createElement('canvas'),b=document.createElement('canvas');c.width=c.height=b.width=b.height=size;
+ const ac=c.getContext('2d'),bc=b.getContext('2d'),ai=ac.createImageData(size,size),bi=bc.createImageData(size,size),base=new THREE.Color(baseHex);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,n=Math.random()-.5,f=Math.random()-.5;
+  let grain=kind==='wood'?Math.sin(y*.13+Math.sin(x*.025+y*.02)*4)*.12+Math.sin(y*.49+x*.018)*.035:kind==='fabric'?Math.sin(x*.78)*.025+Math.sin(y*.78)*.022+Math.sin((x+y)*.09)*.035:kind==='stone'?Math.sin(x*.047+Math.sin(y*.07)*2)*.045+Math.sin(y*.12)*.03:Math.sin(x*.075+y*.11)*.035+Math.sin(x*.18-y*.09)*.025;
+  const v=THREE.MathUtils.clamp(.93+n*.17+f*.06+grain,.62,1.24);
+  ai.data[i]=Math.round(255*THREE.MathUtils.clamp(base.r*v,0,1));ai.data[i+1]=Math.round(255*THREE.MathUtils.clamp(base.g*v,0,1));ai.data[i+2]=Math.round(255*THREE.MathUtils.clamp(base.b*v,0,1));ai.data[i+3]=255;
+  const h=THREE.MathUtils.clamp(128+n*60+f*28+grain*260,0,255);bi.data[i]=bi.data[i+1]=bi.data[i+2]=h;bi.data[i+3]=255;
+ }
+ ac.putImageData(ai,0,0);bc.putImageData(bi,0,0);
+ const map=new THREE.CanvasTexture(c),bumpMap=new THREE.CanvasTexture(b);
+ for(const t of [map,bumpMap]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4}
+ map.colorSpace=THREE.SRGBColorSpace;return {map,bumpMap};
+}
+const grassMaps=makeSurfaceMaps(0x657b50,'grass'),stoneMaps=makeSurfaceMaps(0x85877e,'stone'),woodMaps=makeSurfaceMaps(0x76563b,'wood'),fabricMaps=makeSurfaceMaps(0x68777b,'fabric');
+const groundMat=new THREE.MeshStandardMaterial({map:grassMaps.map,bumpMap:grassMaps.bumpMap,bumpScale:.065,roughness:1});
+const stoneMat=new THREE.MeshStandardMaterial({map:stoneMaps.map,bumpMap:stoneMaps.bumpMap,bumpScale:.075,roughness:.96});
+const darkStone=new THREE.MeshStandardMaterial({map:stoneMaps.map,color:0x666b68,bumpMap:stoneMaps.bumpMap,bumpScale:.07,roughness:.94});
+const wood=new THREE.MeshStandardMaterial({map:woodMaps.map,bumpMap:woodMaps.bumpMap,bumpScale:.035,roughness:.78});
+const woodLight=new THREE.MeshStandardMaterial({map:woodMaps.map,color:0xc2a17c,bumpMap:woodMaps.bumpMap,bumpScale:.03,roughness:.7});
+const roofMat=new THREE.MeshStandardMaterial({map:stoneMaps.map,color:0x454f50,bumpMap:stoneMaps.bumpMap,bumpScale:.055,roughness:.84});
+const cloth=new THREE.MeshStandardMaterial({map:fabricMaps.map,bumpMap:fabricMaps.bumpMap,bumpScale:.018,roughness:.94});
+const robeMat=new THREE.MeshStandardMaterial({map:fabricMaps.map,color:0x8e9b9e,bumpMap:fabricMaps.bumpMap,bumpScale:.025,roughness:.9});
+const skin=mat(0xc49b7d,.82),hair=mat(0x171b20,.55),gold=mat(0xb4945b,.48,.55),leaf=mat(0x3e5942,1),leaf2=mat(0x52694a,1);
+const envCanvas=document.createElement('canvas');envCanvas.width=1024;envCanvas.height=512;const envCtx=envCanvas.getContext('2d'),envGrad=envCtx.createLinearGradient(0,0,0,512);
+envGrad.addColorStop(0,'#a8c3d2');envGrad.addColorStop(.48,'#e3d7bd');envGrad.addColorStop(1,'#465b50');envCtx.fillStyle=envGrad;envCtx.fillRect(0,0,1024,512);
+for(let i=0;i<34;i++){envCtx.fillStyle='rgba(255,244,220,'+(Math.random()*.06+.015)+')';envCtx.beginPath();envCtx.ellipse(Math.random()*1024,Math.random()*250,35+Math.random()*110,5+Math.random()*22,0,0,Math.PI*2);envCtx.fill()}
+const envMap=new THREE.CanvasTexture(envCanvas);envMap.mapping=THREE.EquirectangularReflectionMapping;envMap.colorSpace=THREE.SRGBColorSpace;scene.environment=envMap;scene.environmentIntensity=.42;
 function mesh(g,m,parent=scene){const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function box(w,h,d,m,x,y,z,parent=scene){const o=mesh(new THREE.BoxGeometry(w,h,d),m,parent);o.position.set(x,y,z);return o}
 function cyl(rt,rb,h,m,x,y,z,parent=scene,n=12){const o=mesh(new THREE.CylinderGeometry(rt,rb,h,n),m,parent);o.position.set(x,y,z);return o}
