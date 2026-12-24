@@ -132,7 +132,7 @@ function lantern(x,z){const y=heightAt(x,z);addCircleCollider(x,z,.28,'lantern p
 lantern(-15,-82);lantern(15,-82);
 // Player rig
 const player=new THREE.Group();scene.add(player);player.position.set(0,heightAt(0,23),23);
-const rig=new THREE.Group();rig.scale.setScalar(.70);rig.position.y=.12;player.add(rig);
+const rig=new THREE.Group();rig.scale.setScalar(.70);rig.position.y=-.07;player.add(rig);
 const torso=new THREE.Group();rig.add(torso);
 const robeProfile=[new THREE.Vector2(.25,0),new THREE.Vector2(.29,.12),new THREE.Vector2(.33,.38),new THREE.Vector2(.29,.72),new THREE.Vector2(.24,1.03),new THREE.Vector2(.25,1.28),new THREE.Vector2(.34,1.48)];
 const robe=mesh(new THREE.LatheGeometry(robeProfile,48),robeMat,torso);robe.position.y=.28;robe.rotation.y=.04;
@@ -289,14 +289,14 @@ function updateAction(dt){
  currentAction.t+=dt;const t=currentAction.t;
  if(currentAction.type==='attack'){
   const u=THREE.MathUtils.clamp(t/.62,0,1),s=Math.sin(u*Math.PI);
-  arms[1].rotation.x=-.25-1.25*s;arms[1].rotation.z=.16-.95*s;torso.rotation.y=-.2*s;torso.rotation.x=-.08*s;
+  arms[1].rotation.x=-.25-1.05*s;arms[1].rotation.z=.16-.82*s;arms[1].userData.elbow.rotation.x=-.22-.35*s;arms[1].userData.elbow.rotation.z=-.14*s;torso.rotation.y=-.2*s;torso.rotation.x=-.08*s;
   if(t>.18&&!currentAction.hit){currentAction.hit=true;spawnSlash();const delta=enemy.position.clone().sub(player.position);const d=delta.length();delta.y=0;const facing=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));const inFront=delta.lengthSq()>0&&facing.dot(delta.normalize())>.22;
    if(enemyHp>0&&d<4.4&&inFront){enemyHp=Math.max(0,enemyHp-26);enemy.position.addScaledVector(facing,.65);spawnBurst(enemy.position.clone().add(new THREE.Vector3(0,1,0)),0xffd49a,18,2.7);if(enemyHp===0){qi=Math.min(100,qi+12);toast('Yêu thú bị đánh bại · + linh thạch')}else toast('Kiếm đánh trúng mục tiêu');updateHud()}else toast('Kiếm khí xé gió')}
-  if(t>.64){currentAction=null;arms[1].rotation.x=0;arms[1].rotation.z=0;torso.rotation.y=0}
+  if(t>.64){currentAction=null;arms[1].rotation.x=0;arms[1].rotation.z=0;arms[1].userData.elbow.rotation.x=0;arms[1].userData.elbow.rotation.z=0;torso.rotation.y=0}
  }else if(currentAction.type==='cast'){
-  const s=Math.sin(Math.min(1,t/.72)*Math.PI);arms[1].rotation.x=-.35-1.05*s;arms[1].rotation.z=-.25-.3*s;arms[0].rotation.x=-.2- .55*s;torso.rotation.x=-.08*s;
+  const s=Math.sin(Math.min(1,t/.72)*Math.PI);arms[1].rotation.x=-.30-.82*s;arms[1].rotation.z=-.22-.25*s;arms[1].userData.elbow.rotation.x=-.18+.38*s;arms[0].rotation.x=-.18-.48*s;arms[0].userData.elbow.rotation.x=.28*s;torso.rotation.x=-.08*s;
   if(!currentAction.released&&t>.18){currentAction.released=true;spawnQiProjectile()}
-  if(t>.78){currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0})}
+  if(t>.78){currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0;a.userData.elbow.rotation.x=0;a.userData.elbow.rotation.z=0})}
  }else if(currentAction.type==='meditate'){
   const s=Math.sin(t*3);rig.position.y=.08+Math.sin(t*2)*.025;arms[0].rotation.z=.75;arms[1].rotation.z=-.75;arms[0].rotation.x=-.1;arms[1].rotation.x=-.1;torso.rotation.x=-.04;
   if(Math.random()<dt*8)spawnBurst(player.position.clone().add(new THREE.Vector3((Math.random()-.5)*1.4,1+Math.random()*1.8,(Math.random()-.5)*1.4)),0x9edfd2,2,.45);
@@ -309,7 +309,7 @@ let joy={x:0,y:0},joyActive=false;const joyEl=$('joy'),knob=$('knob');
 function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),k=Math.min(1,max/(len||1));joy.x=dx*k/max;joy.y=dy*k/max;knob.style.left=(50+joy.x*34)+'%';knob.style.top=(50+joy.y*34)+'%'}
 joyEl.addEventListener('pointerdown',e=>{joyActive=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(joyActive)joyMove(e)});function joyEnd(){joyActive=false;joy.x=joy.y=0;knob.style.left='50%';knob.style.top='50%'}joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 let camYaw=0,camPitch=.24,drag=null;renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;camYaw-=(e.clientX-drag.x)*.005;camPitch=THREE.MathUtils.clamp(camPitch+(e.clientY-drag.y)*.003,-.05,.75);drag.x=e.clientX;drag.y=e.clientY});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{camera.userData.dist=THREE.MathUtils.clamp((camera.userData.dist||8)+e.deltaY*.008,5,14)},{passive:true});camera.userData.dist=8.5;
-function meditateNow(){if(meditating)return;meditating=true;currentAction={type:'meditate',t:0};toast('Tĩnh tâm hấp thu linh khí…');setTimeout(()=>{qi=Math.min(100,qi+24);if(qi>=100&&realm<9){realm++;qi=20;toast('Đột phá! Luyện Khí tầng '+realm)}else toast('+24 linh lực');meditating=false;currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0});rig.position.y=0;updateHud()},2100)}
+function meditateNow(){if(meditating)return;meditating=true;currentAction={type:'meditate',t:0};toast('Tĩnh tâm hấp thu linh khí…');setTimeout(()=>{qi=Math.min(100,qi+24);if(qi>=100&&realm<9){realm++;qi=20;toast('Đột phá! Luyện Khí tầng '+realm)}else toast('+24 linh lực');meditating=false;currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0;a.userData.elbow.rotation.x=0;a.userData.elbow.rotation.z=0});rig.position.y=-.07;updateHud()},2100)}
 function attackNow(){if(attackCd>0||meditating)return;attackCd=.68;currentAction={type:'attack',t:0,hit:false}}
 function castSkill(){if(skillCd>0||meditating)return;if(qi<18){toast('Linh lực không đủ');return}qi-=18;skillCd=1.15;currentAction={type:'cast',t:0,released:false};toast('Thanh Mộc Linh Chưởng!');updateHud()}
 $('attack').onclick=attackNow;$('skill').onclick=castSkill;$('meditate').onclick=meditateNow;
@@ -357,7 +357,7 @@ if(physicsReady){
 }else{
  if(!onGround){jumpV-=18*dt;player.position.y+=jumpV*dt;if(player.position.y<=heightAt(player.position.x,player.position.z)){player.position.y=heightAt(player.position.x,player.position.z);jumpV=0;onGround=true}}else player.position.y=heightAt(player.position.x,player.position.z);
 }
-const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);if(enemyBody)enemyBody.setTranslation({x:enemy.position.x,y:enemy.position.y+.72,z:enemy.position.z},true);wolfLegs.forEach((l,i)=>{l.rotation.x=Math.sin(clock.elapsedTime*6+(i%2)*Math.PI)*.3;l.rotation.z=Math.sin(clock.elapsedTime*3+i)*.035});
+const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);if(enemyBody)enemyBody.setNextKinematicTranslation({x:enemy.position.x,y:enemy.position.y+.72,z:enemy.position.z});wolfLegs.forEach((l,i)=>{l.rotation.x=Math.sin(clock.elapsedTime*6+(i%2)*Math.PI)*.3;l.rotation.z=Math.sin(clock.elapsedTime*3+i)*.035});
 updateEffects(dt);
 if(enemy.position.distanceTo(player.position)<2.25&&Math.random()<dt*.7){hp=Math.max(0,hp-5);updateHud();if(hp===0){toast('Bạn đã trọng thương · hãy tĩnh tâm');hp=100;player.position.set(0,heightAt(0,23),23);if(physicsReady)playerBody.setTranslation({x:0,y:heightAt(0,23)+.82,z:23},true);updateHud()}}
 const target=player.position.clone().add(new THREE.Vector3(0,1.35,0));const dist=camera.userData.dist;const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,target.y+2.4+Math.sin(camPitch)*dist,target.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target);
