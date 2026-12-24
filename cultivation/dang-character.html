@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TRẦN TẤN ĐĂNG — 3D Character Lab</title>
+<style>
+:root{color-scheme:dark;--ink:#eef1fa;--muted:#a5afc1;--line:#ffffff20;--panel:#111723d9;--accent:#b78be8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#11151d;color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#stage{position:fixed;inset:0}
+#top{position:fixed;left:18px;top:16px;z-index:3;pointer-events:none}
+.kicker{font-size:10px;letter-spacing:.22em;color:#c7a9ee;text-transform:uppercase}
+h1{font-size:17px;letter-spacing:.07em;font-weight:650;margin:5px 0 3px}
+#subtitle{font-size:11px;color:#aab5c6}
+#panel{position:fixed;right:16px;top:16px;z-index:4;width:min(220px,42vw);padding:13px;background:var(--panel);border:1px solid var(--line);border-radius:15px;backdrop-filter:blur(15px)}
+.panelTitle{font-size:10px;letter-spacing:.16em;color:#bca0df;margin-bottom:10px}
+button{border:1px solid #ffffff24;background:#202a3a;color:#edf1fa;border-radius:9px;padding:9px 10px;font:inherit;font-size:11px;cursor:pointer}
+button:active{transform:scale(.98)}button.active{background:#6a4e8c;border-color:#cda9f4}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.controls button{min-height:36px}
+#panel .wide{grid-column:1/-1}
+#notes{position:fixed;left:18px;bottom:18px;z-index:3;max-width:min(360px,58vw);color:#aeb8c7;font-size:10px;line-height:1.55;pointer-events:none}
+#status{position:fixed;left:18px;top:95px;z-index:3;color:#c6cbd6;font-size:10px;letter-spacing:.08em}
+#status span{color:#cda9f4}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#11151d;z-index:10;color:#d8dcec;font-size:12px;letter-spacing:.16em;transition:opacity .4s}
+#loading.hide{opacity:0;pointer-events:none}
+@media(max-width:650px){#top{left:12px;top:11px}h1{font-size:14px}#subtitle{font-size:10px}#panel{right:10px;top:10px;width:154px;padding:9px}.controls{gap:5px}button{padding:7px 6px;font-size:10px}.panelTitle{font-size:9px;margin-bottom:7px}#notes{left:12px;bottom:12px;max-width:56vw;font-size:9px}#status{left:12px;top:78px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loading">ĐANG DỰNG MÔ HÌNH 3D…</div>
+<header id="top"><div class="kicker">THE HOW · PLAYER CHARACTER</div><h1>TRẦN TẤN ĐĂNG</h1><div id="subtitle">Character study · realistic proportions · prototype 001</div></header>
+<div id="status">VIEW <span id="viewName">FRONT</span> · DRAG TO ORBIT · PINCH TO ZOOM</div>
+<aside id="panel"><div class="panelTitle">MODEL INSPECTOR</div><div class="controls">
+<button id="front" class="active">MẶT TRƯỚC</button><button id="back">MẶT SAU</button>
+<button id="side">NGHIÊNG</button><button id="rotate">TỰ XOAY</button>
+<button id="rig" class="wide">HIỆN KHUNG XƯƠNG</button>
+<button id="motion" class="wide active">ANIMATION IDLE: ON</button>
+</div></aside>
+<div id="notes">Bản dựng tập trung vào đúng silhouette và trang phục trong hồ sơ tham chiếu: tóc đen nhiều lớp, hoa tím, sơ mi trắng, cà vạt đen, huy hiệu ngực, quần tối màu và sneaker buộc dây.</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const mount=document.querySelector('#stage');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#171b24');
+scene.fog=new THREE.Fog('#171b24',7,18);
+const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,80);
+camera.position.set(0,1.16,5.45);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdde5ff,0x34313a,1.65));
+const key=new THREE.DirectionalLight(0xffe8dc,3.0);key.position.set(-3.8,5.5,4.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=4;key.shadow.camera.bottom=-3;key.shadow.bias=-.0003;scene.add(key);
+const fill=new THREE.DirectionalLight(0x9ab5df,1.25);fill.position.set(4,2.8,2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xc8a2f2,2.0);rim.position.set(1.5,4,-4);scene.add(rim);
+
+const mat=(color,roughness=.72,metalness=0,extra={})=>new THREE.MeshStandardMaterial({color,roughness,metalness,...extra});
+const skin=mat('#e8c8bd',.48),skinShadow=mat('#c98e82',.58),shirt=mat('#e9e9ed',.78),shirtShade=mat('#c4c7d0',.82),tieMat=mat('#11131a',.34),pantsMat=mat('#171921',.85),pantsHi=mat('#30323c',.8),shoeMat=mat('#e8e9ee',.48),soleMat=mat('#b5b9c4',.72),rubber=mat('#282b35',.9),hairMat=mat('#17151c',.44),hairHi=mat('#302a38',.38),purple=mat('#9f6fd0',.48),metal=mat('#a5aab6',.32,.72),iris=mat('#55443f',.34),black=mat('#15151a',.2),white=mat('#f6f5f2',.32);
+function mesh(g,m,parent,pos){const o=new THREE.Mesh(g,m);if(pos)o.position.set(...pos);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function ell(parent,m,pos,scale,seg=32){const o=mesh(new THREE.SphereGeometry(1,seg,24),m,parent,pos);o.scale.set(...scale);return o}
+function line(parent,points,radius,material,segments=20){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));return mesh(new THREE.TubeGeometry(curve,segments,radius,8,false),material,parent)}
+function loft(parent,profile,material,segments=32){
+ const verts=[],inds=[];
+ for(let j=0;j<profile.length;j++){const p=profile[j];for(let i=0;i<segments;i++){const a=i/segments*Math.PI*2;verts.push((p.cx||0)+Math.cos(a)*p.rx,p.y,(p.cz||0)+Math.sin(a)*p.rz)}}
+ for(let j=0;j<profile.length-1;j++)for(let i=0;i<segments;i++){let a=j*segments+i,b=j*segments+(i+1)%segments,c=(j+1)*segments+i,d=(j+1)*segments+(i+1)%segments;inds.push(a,b,c,b,d,c)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(inds);g.computeVertexNormals();return mesh(g,material,parent);
+}
+function taperedStrand(parent,pts,radii,material){
+ const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),steps=22,sides=7,verts=[],idx=[];
+ for(let i=0;i<=steps;i++){const t=i/steps,p=curve.getPoint(t),tan=curve.getTangent(t).normalize(),axis=new THREE.Vector3(0,0,1);let u=new THREE.Vector3().crossVectors(tan,axis).normalize();if(u.lengthSq()<.001)u.set(1,0,0);const v=new THREE.Vector3().crossVectors(tan,u).normalize();const ri=t*(radii.length-1),k=Math.min(radii.length-2,Math.floor(ri)),f=ri-k,r=radii[k]*(1-f)+radii[k+1]*f;for(let s=0;s<sides;s++){let a=s/sides*Math.PI*2,q=p.clone().addScaledVector(u,Math.cos(a)*r).addScaledVector(v,Math.sin(a)*r);verts.push(q.x,q.y,q.z)}}
+ for(let i=0;i<steps;i++)for(let s=0;s<sides;s++){let a=i*sides+s,b=i*sides+(s+1)%sides,c=(i+1)*sides+s,d=(i+1)*sides+(s+1)%sides;idx.push(a,b,c,b,d,c)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return mesh(g,material,parent);
+}
+function extrudedShape(parent,points,depth,material,z=0){const s=new THREE.Shape();s.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)s.lineTo(points[i][0],points[i][1]);s.closePath();return mesh(new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.012,bevelThickness:.012}),material,parent,[0,0,z])}
+
+const floor=mesh(new THREE.CircleGeometry(3.1,96),mat('#242a36',.95),scene,[0,-.025,0]);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
+const stageRing=mesh(new THREE.TorusGeometry(1.48,.007,8,128),mat('#6d607c',.45,.35),scene,[0,.006,0]);stageRing.rotation.x=Math.PI/2;
+const player=new THREE.Group();scene.add(player);
+const rig=new THREE.Group();player.add(rig);
+const bones=[],joints=[];
+function bone(parent,a,b,r=.012){
+ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(B,A),o=mesh(new THREE.CylinderGeometry(r*.55,r,d.length(),7),mat('#b78be8',.3,.15,{wireframe:false}),parent);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());bones.push(o);return o;
+}
+function joint(parent,p,r=.025){const o=ell(parent,mat('#d5b5f1',.25),p,[r,r,r],12);joints.push(o);return o;}
+
+// Legs: articulated hip groups with tailored trouser volumes and soft creases.
+const legPivots=[];
+for(const side of [-1,1]){
+ const hip=new THREE.Group();hip.position.set(side*.145,.96,0);rig.add(hip);legPivots.push(hip);
+ loft(hip,[
+ {y:.02,rx:.105,rz:.115,cx:0},{y:-.16,rx:.11,rz:.12,cx:side*.015},{y:-.38,rx:.083,rz:.091,cx:side*.022},{y:-.58,rx:.087,rz:.094,cx:side*.018},{y:-.78,rx:.072,rz:.082,cx:side*.012},{y:-.86,rx:.07,rz:.08,cx:side*.012}
+ ],pantsMat);
+ // Front and side fabric folds
+ for(let f=0;f<4;f++){let yy=-.19-f*.15;line(hip,[[side*.0,yy,.104],[side*.015,yy-.012,.11],[side*.035,yy-.025,.096]],.0035,pantsHi,12)}
+ line(hip,[[side*.07,-.12,.06],[side*.09,-.15,.04],[side*.09,-.18,.01]],.0025,pantsHi,10);
+ const ankle=new THREE.Group();ankle.position.set(side*.012,-.82,.005);hip.add(ankle);
+ // shoe sole and upper, toe points toward camera (+Z)
+ const sole=mesh(new THREE.BoxGeometry(.235,.052,.37),soleMat,ankle,[0,-.045,.075]);sole.scale.set(1,1,1.08);
+ const outsole=mesh(new THREE.BoxGeometry(.239,.022,.376),rubber,ankle,[0,-.076,.075]);
+ const upper=ell(ankle,shoeMat,[0,.015,.08],[.116,.083,.177],28);upper.scale.z=1.06;
+ ell(ankle,mat('#d5d8e1',.6),[0,.052,.13],[.096,.042,.105]);
+ // tongue and eyelets
+ ell(ankle,mat('#c5c9d4',.75),[0,.09,.01],[.042,.075,.105],20);
+ for(let i=0;i<5;i++){let z=-.055+i*.032;for(let s of [-1,1]){ell(ankle,metal,[s*(.063-i*.002),.061,z],[.008,.008,.008],8)}}
+ for(let i=0;i<4;i++){const z=-.04+i*.034;line(ankle,[[-.055,.09,z],[0,.105,z+.012],[.055,.09,z+.024]],.004,white,8)}
+ line(ankle,[[-.09,-.01,-.03],[-.09,-.01,.19],[0,-.005,.245],[.09,-.01,.19],[.09,-.01,-.03]],.003,soleMat,24);
+}
+
+// Shirt body: shaped torso loft, softly tapered at waist.
+loft(rig,[
+ {y:.91,rx:.225,rz:.125},{y:1.00,rx:.226,rz:.132},{y:1.13,rx:.24,rz:.137},{y:1.28,rx:.27,rz:.145},{y:1.40,rx:.275,rz:.14},{y:1.46,rx:.205,rz:.118}
+],shirt,48);
+line(rig,[[0,.98,.134],[0,1.18,.145],[0,1.38,.142]],.0025,shirtShade,20);
+// Shirt hem, button placket and fine buttons
+line(rig,[[-.19,.95,.107],[0,.937,.132],[.19,.95,.107]],.004,shirtShade);
+line(rig,[[0,.99,.136],[0,1.42,.144]],.003,shirtShade);
+for(let y=1.02;y<1.39;y+=.075)ell(rig,metal,[0,y,.148],[.006,.006,.003],8);
+// collar wings and tie
+extrudedShape(rig,[[-.15,1.435],[-.035,1.42],[0,1.29],[-.105,1.345]],.028,shirtShade,.118);
+extrudedShape(rig,[[.15,1.435],[.035,1.42],[0,1.29],[.105,1.345]],.028,shirt,.118);
+const knot=loft(rig,[{y:1.39,rx:.043,rz:.022},{y:1.34,rx:.048,rz:.026},{y:1.31,rx:.031,rz:.02}],tieMat,20);
+extrudedShape(rig,[[-.03,1.31],[.03,1.31],[.064,1.015],[0,.98],[-.064,1.015]],.026,tieMat,.157);
+// tie highlight fold
+line(rig,[[.012,1.29,.187],[.023,1.16,.187],[.015,1.03,.184]],.002,mat('#454550',.45),18);
+// chest pocket & badge
+const pocket=mesh(new THREE.PlaneGeometry(.115,.13),shirtShade,rig,[.145,1.19,.144]);pocket.material.side=THREE.DoubleSide;
+line(rig,[[.09,1.255,.15],[.2,1.255,.15],[.2,1.13,.15],[.09,1.13,.15],[.09,1.255,.15]],.0025,shirtShade,24);
+const badgeGroup=new THREE.Group();badgeGroup.position.set(.145,1.22,.157);rig.add(badgeGroup);
+const starPts=[];for(let i=0;i<10;i++){let a=i*Math.PI/5-Math.PI/2,r=i%2?.023:.047;starPts.push([Math.cos(a)*r,Math.sin(a)*r])}
+extrudedShape(badgeGroup,starPts,.008,metal,0);
+ell(badgeGroup,mat('#65616e',.5,.3),[0,0,.012],[.013,.013,.006],12);
+
+// Arms with upper sleeve and exposed forearm, both attached to shoulder pivots.
+const armPivots=[];
+for(const side of [-1,1]){
+ const arm=new THREE.Group();arm.position.set(side*.255,1.385,0);rig.add(arm);armPivots.push(arm);
+ taperedStrand(arm,[[0,0,0],[side*.03,-.16,0],[side*.075,-.33,.008],[side*.09,-.43,.014]],[.105,.099,.082,.075],shirt);
+ // sleeve roll/cuff
+ const cuff=mesh(new THREE.TorusGeometry(.077,.012,10,28),shirtShade,arm,[side*.09,-.43,.014]);cuff.rotation.x=Math.PI/2;
+ taperedStrand(arm,[[side*.09,-.44,.014],[side*.105,-.58,.015],[side*.12,-.73,.02]],[.064,.055,.046],skin);
+ // subtle forearm volume
+ ell(arm,skin,[side*.12,-.62,.016],[.052,.14,.052],24);
+ // hands, palm and fingers
+ ell(arm,skin,[side*.125,-.79,.03],[.055,.075,.037],24);
+ for(let f=0;f<4;f++){let x=side*(.085+f*.024);taperedStrand(arm,[[x,-.82,.04],[x+side*.004,-.875,.04],[x+side*.003,-.91,.035]],[.012,.01,.006],skin)}
+ taperedStrand(arm,[[side*.08,-.78,.035],[side*.05,-.82,.047],[side*.05,-.855,.04]],[.014,.01,.006],skin);
+}
+// Watch on left wrist
+const watch=new THREE.Group();watch.position.set(-.37,.62,.022);rig.add(watch);
+const strap=mesh(new THREE.BoxGeometry(.105,.06,.07),rubber,watch);strap.rotation.z=-.08;
+const dial=mesh(new THREE.BoxGeometry(.07,.075,.018),metal,watch,[0,0,.047]);dial.rotation.z=-.08;
+mesh(new THREE.BoxGeometry(.05,.055,.008),mat('#333846',.28),watch,[0,0,.058]);
+
+// Neck and head with a custom tapered face profile.
+loft(rig,[{y:1.43,rx:.073,rz:.07},{y:1.52,rx:.067,rz:.065},{y:1.59,rx:.07,rz:.069}],skin,32);
+const head=new THREE.Group();head.position.set(0,1.69,.005);rig.add(head);
+ell(head,skin,[0,.01,0],[.155,.205,.135],40);
+ell(head,skin,[0,-.055,.025],[.136,.135,.119],32); // jaw
+for(const s of [-1,1]){ell(head,skin,[s*.157,-.008,0],[.035,.057,.031],20);ell(head,skinShadow,[s*.164,-.012,.023],[.013,.026,.01],16)}
+// Face planes and cheek shading
+for(const s of [-1,1])ell(head,mat('#dba99f',.72),[s*.083,-.018,.096],[.035,.026,.008],18);
+// Eyes with iris, pupil, catchlight and sculpted lids
+for(const s of [-1,1]){
+ ell(head,mat('#f4eae5',.26),[s*.061,.035,.116],[.044,.025,.014],24);
+ ell(head,iris,[s*.061,.034,.128],[.016,.019,.008],20);
+ ell(head,black,[s*.061,.034,.135],[.0075,.013,.005],16);
+ ell(head,white,[s*.055,.043,.14],[.0045,.005,.003],10);
+ line(head,[[s*.103,.046,.122],[s*.07,.061,.134],[s*.035,.052,.122]],.004,skinShadow,14);
+ line(head,[[s*.104,.076,.112],[s*.065,.085,.12],[s*.025,.073,.12]],.006,hairMat,14);
+ // subtle lower lid
+ line(head,[[s*.105,.018,.115],[s*.065,.008,.128],[s*.027,.02,.12]],.0028,skinShadow,12);
+}
+// Nose bridge and tip
+taperedStrand(head,[[0,.043,.12],[0,.005,.151],[0,-.027,.16]],[.017,.012,.012],skin);
+ell(head,skin,[0,-.03,.158],[.022,.016,.019],18);
+for(const s of [-1,1])ell(head,skinShadow,[s*.018,-.042,.151],[.007,.004,.006],12);
+// Lips
+ell(head,skinShadow,[0,-.088,.126],[.033,.009,.009],20);
+ell(head,mat('#b87576',.46),[0,-.085,.134],[.023,.004,.004],18);
+line(head,[[-.031,-.084,.132],[0,-.087,.137],[.031,-.084,.132]],.0018,skinShadow,14);
+
+// Hair cap plus many individually tapered layered locks. Hair silhouette stays soft and tousled.
+ell(head,hairMat,[0,.135,-.008],[.174,.13,.15],36);
+for(let i=0;i<30;i++){
+ const a=i/30*Math.PI*2, x=Math.cos(a),z=Math.sin(a);
+ const start=[x*.135,.16+Math.sin(i*2.7)*.025,z*.09-.005];
+ const end=[x*(.17+Math.sin(i*8)*.012),-.005+Math.cos(i*4)*.045,z*.12+.015];
+ taperedStrand(head,[start,[x*.19,.12,z*.13],[x*.205,.055,z*.14],end],[.027,.023,.013,.0015],i%4===0?hairHi:hairMat);
+}
+for(let i=0;i<22;i++){
+ const x=-.15+i*.014;
+ const z=.095+Math.sin(i*2.4)*.03;
+ const y=.17+Math.cos(i*1.7)*.035;
+ taperedStrand(head,[[x*.55,y+.04,-.015],[x,y+.015,.09],[x*.95,.055,z],[x*.78,-.025+Math.sin(i)*.02,.13]],[.026,.022,.014,.001],i%5===0?hairHi:hairMat);
+}
+// long side locks framing cheeks
+for(const s of [-1,1]){
+ taperedStrand(head,[[s*.12,.14,.035],[s*.18,.06,.09],[s*.17,-.055,.11],[s*.13,-.16,.065]],[.042,.034,.02,.001],hairMat);
+ taperedStrand(head,[[s*.1,.18,-.035],[s*.19,.13,-.01],[s*.19,.045,.02],[s*.155,-.12,.03]],[.03,.022,.014,.001],hairHi);
+}
+// loose bangs falling over forehead
+for(let i=0;i<11;i++){
+ const x=-.115+i*.023, y=.19+Math.sin(i*1.8)*.018;
+ taperedStrand(head,[[x*.4,y,.085],[x,y-.045,.13],[x*.86,y-.105,.15],[x*.68,y-.18+Math.sin(i)*.025,.132]],[.024,.022,.014,.001],i%3===0?hairHi:hairMat);
+}
+// Purple flower pin on character's left temple
+const flower=new THREE.Group();flower.position.set(-.142,.06,.105);flower.rotation.z=-.2;head.add(flower);
+for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const p=ell(flower,purple,[Math.cos(a)*.032,Math.sin(a)*.032,0],[.022,.034,.009],18);p.rotation.z=a-Math.PI/2}
+ell(flower,mat('#e7c0fa',.3),[0,0,.012],[.012,.012,.008],16);
+
+// Back shirt yoke and seams, trouser waistband and belt.
+line(rig,[[-.19,1.35,-.12],[0,1.38,-.14],[.19,1.35,-.12]],.003,shirtShade,24);
+mesh(new THREE.BoxGeometry(.42,.035,.255),pantsMat,rig,[0,.94,0]);
+mesh(new THREE.BoxGeometry(.43,.045,.035),rubber,rig,[0,.92,.13]);
+mesh(new THREE.BoxGeometry(.075,.052,.018),metal,rig,[0,.92,.151]);
+for(let s of [-1,1])line(rig,[[s*.1,.88,.117],[s*.11,.82,.12],[s*.12,.8,.116]],.0025,pantsHi,12);
+
+// Skeleton overlay is deliberately optional and only for inspection.
+const skeletonVis=new THREE.Group();player.add(skeletonVis);
+const skeletonPoints=[
+ [[0,.92,0],[0,1.38,0]],[[0,1.38,0],[0,1.54,0]],[[0,1.54,0],[0,1.9,0]],
+ [[0,1.35,0],[-.255,1.385,0],[-.37,.96,0]],[[0,1.35,0],[.255,1.385,0],[.37,.96,0]],
+ [[0,.93,0],[-.145,.96,0],[-.13,.18,0]],[[0,.93,0],[.145,.96,0],[.13,.18,0]]
+];
+for(const chain of skeletonPoints){for(let i=0;i<chain.length-1;i++)bone(skeletonVis,chain[i],chain[i+1],.008);for(const p of chain)joint(skeletonVis,p,.018)}
+skeletonVis.visible=false;
+
+// Grounded contact shadow and floating studio lights
+const shadow=mesh(new THREE.CircleGeometry(.64,64),new THREE.MeshBasicMaterial({color:'#080a10',transparent:true,opacity:.38,depthWrite:false}),scene,[0,.002,0]);shadow.rotation.x=-Math.PI/2;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.02,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.minDistance=3.1;controls.maxDistance=7.5;controls.minPolarAngle=.48;controls.maxPolarAngle=2.25;controls.enablePan=false;
+let autoRotate=false,idle=true,showRig=false,elapsed=0;
+const baseArm=armPivots.map(a=>a.rotation.z),baseLeg=legPivots.map(a=>a.rotation.x);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.035);elapsed+=dt;
+ if(idle){const breathe=Math.sin(elapsed*1.4);rig.position.y=breathe*.006;rig.scale.x=1+breathe*.002;armPivots.forEach((a,i)=>{a.rotation.z=baseArm[i]+Math.sin(elapsed*1.1+i)*.012});legPivots.forEach((a,i)=>{a.rotation.x=baseLeg[i]+Math.sin(elapsed*.8+i)*.003});head.rotation.y=Math.sin(elapsed*.43)*.025;head.rotation.x=Math.sin(elapsed*.7)*.008}
+ if(autoRotate)player.rotation.y+=dt*.28;
+ controls.update();renderer.render(scene,camera)}
+animate();
+function setView(mode){autoRotate=false;document.querySelector('#rotate').classList.remove('active');if(mode==='front'){player.rotation.y=0;camera.position.set(0,1.16,5.45);document.querySelector('#viewName').textContent='FRONT'}if(mode==='back'){player.rotation.y=Math.PI;camera.position.set(0,1.16,-5.45);document.querySelector('#viewName').textContent='BACK'}if(mode==='side'){player.rotation.y=Math.PI/2;camera.position.set(5.45,1.16,0);document.querySelector('#viewName').textContent='SIDE'}controls.target.set(0,1.02,0);controls.update()}
+document.querySelector('#front').onclick=()=>setView('front');document.querySelector('#back').onclick=()=>setView('back');document.querySelector('#side').onclick=()=>setView('side');
+document.querySelector('#rotate').onclick=()=>{autoRotate=!autoRotate;document.querySelector('#rotate').classList.toggle('active',autoRotate)};
+document.querySelector('#rig').onclick=()=>{showRig=!showRig;skeletonVis.visible=showRig;document.querySelector('#rig').classList.toggle('active',showRig);document.querySelector('#rig').textContent=showRig?'ẨN KHUNG XƯƠNG':'HIỆN KHUNG XƯƠNG'};
+document.querySelector('#motion').onclick=()=>{idle=!idle;document.querySelector('#motion').classList.toggle('active',idle);document.querySelector('#motion').textContent='ANIMATION IDLE: '+(idle?'ON':'OFF')};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+setTimeout(()=>document.querySelector('#loading').classList.add('hide'),450);
+</script>
+</body>
+</html>
