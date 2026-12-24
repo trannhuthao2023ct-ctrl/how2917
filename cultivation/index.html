@@ -298,7 +298,7 @@ function updateAction(dt){
   if(!currentAction.released&&t>.18){currentAction.released=true;spawnQiProjectile()}
   if(t>.78){currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0;a.userData.elbow.rotation.x=0;a.userData.elbow.rotation.z=0})}
  }else if(currentAction.type==='meditate'){
-  const s=Math.sin(t*3);rig.position.y=.08+Math.sin(t*2)*.025;arms[0].rotation.z=.75;arms[1].rotation.z=-.75;arms[0].rotation.x=-.1;arms[1].rotation.x=-.1;torso.rotation.x=-.04;
+  const s=Math.sin(t*3);rig.position.y=.01+Math.sin(t*2)*.025;arms[0].rotation.z=.75;arms[1].rotation.z=-.75;arms[0].rotation.x=-.1;arms[1].rotation.x=-.1;torso.rotation.x=-.04;
   if(Math.random()<dt*8)spawnBurst(player.position.clone().add(new THREE.Vector3((Math.random()-.5)*1.4,1+Math.random()*1.8,(Math.random()-.5)*1.4)),0x9edfd2,2,.45);
  } 
 }
@@ -327,7 +327,7 @@ if(moving){
  player.rotation.y+=yawDiff*Math.min(1,dt*13);
  walk+=dt*speed*1.8;
  const gait=Math.sin(walk),runBlend=keys.ShiftLeft?1:.0;
- rig.position.y=Math.abs(Math.sin(walk*2))*(.018+.028*runBlend);
+ rig.position.y=-.07+Math.abs(Math.sin(walk*2))*(.018+.028*runBlend);
  rig.rotation.x=-.018-.035*runBlend;
  legs[0].rotation.x=gait*(.34+.16*runBlend);legs[1].rotation.x=-gait*(.34+.16*runBlend);
  knees[0].rotation.x=Math.max(0,-gait)*(.32+.42*runBlend);knees[1].rotation.x=Math.max(0,gait)*(.32+.42*runBlend);
@@ -337,7 +337,7 @@ if(moving){
  torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,-input.x*.045,dt*7);
  torso.rotation.y=THREE.MathUtils.lerp(torso.rotation.y,Math.sin(walk)*.018,dt*5);
 }else{
- rig.position.y=THREE.MathUtils.lerp(rig.position.y,0,dt*8);rig.rotation.x=THREE.MathUtils.lerp(rig.rotation.x,0,dt*8);
+ rig.position.y=THREE.MathUtils.lerp(rig.position.y,-.07,dt*8);rig.rotation.x=THREE.MathUtils.lerp(rig.rotation.x,0,dt*8);
  legs.forEach((l,i)=>{l.rotation.x=THREE.MathUtils.lerp(l.rotation.x,Math.sin(clock.elapsedTime*1.8+i)*.012,dt*7);l.rotation.z=THREE.MathUtils.lerp(l.rotation.z,0,dt*8);knees[i].rotation.x=THREE.MathUtils.lerp(knees[i].rotation.x,0,dt*8)});
  arms.forEach(a=>{a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,0,dt*7);a.rotation.z=THREE.MathUtils.lerp(a.rotation.z,0,dt*7);a.userData.elbow.rotation.x=THREE.MathUtils.lerp(a.userData.elbow.rotation.x,0,dt*7)});
  torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,dt*7);torso.rotation.y=THREE.MathUtils.lerp(torso.rotation.y,0,dt*7);
