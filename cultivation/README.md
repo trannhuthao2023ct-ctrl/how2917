@@ -32,6 +32,9 @@ The Magnific environment is currently a separate level-art reference; it has not
 - F: sword attack
 - Q: qi palm
 - Drag the screen: rotate camera
-- Mobile: left joystick + action buttons
+- Mobile joystick: up = move forward in the camera's facing direction; down = back; left/right = strafe relative to camera. Drag the 3D view to orbit.
+- Collision: player movement resolves against tree trunks, rocks, gate supports, temple columns/wall and the spirit beast; movement slides along blockers.
+- Character motion: eased turn-in, walk/run gait, arm swing, jump, melee, qi-cast and meditation poses.
+- Combat FX: hand-held sword slash arc, qi projectile, impact burst and expanding ground ring.
 
 This is an early playable prototype, not a finished AAA game. Art, animation, combat, performance and save systems will be improved in verified milestones.
