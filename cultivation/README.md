@@ -16,6 +16,14 @@ A browser-based 3D xianxia cultivation game prototype.
 - Spirit beast pursuit and basic melee / qi skill
 - Qi meditation and cultivation realm progression
 
+## Level art — Level 001: Buried Ancient Capital
+- Palace forecourt, ruler's palace, ruined city walls and overgrown trees
+- Dungeon stair entrance beneath the palace forecourt
+- Editable 3D environment reference: https://www.magnific.com/app/tools/environment/O6xR52Bynm
+- Level brief: [LEVEL_001_ANCIENT_CITY.md](LEVEL_001_ANCIENT_CITY.md)
+
+The Magnific environment is currently a separate level-art reference; it has not yet been exported or integrated into the Three.js runtime.
+
 ## Controls
 - WASD: move
 - Shift: run
