@@ -16,7 +16,7 @@
   <div class="panel"><div class="brand">SƠN MÔN · KHỞI NGUYÊN</div><div class="realm" id="realm">Luyện Khí · Tầng 1</div><div class="bars"><div class="barrow"><span>Sinh lực</span><span id="hpText">100 / 100</span></div><div class="track"><div class="fill hp" id="hpBar"></div></div><div class="barrow"><span>Linh lực</span><span id="qiText">35 / 100</span></div><div class="track"><div class="fill qi" id="qiBar" style="width:35%"></div></div></div></div>
   <div class="panel rightTop"><div id="weather">Sáng sớm · Sương núi</div><div style="color:var(--gold);margin-top:5px" id="level">Linh căn: chưa định</div></div>
  </div>
- <div class="hint">WASD / joystick · Kéo màn hình để xoay camera</div><div id="cross"></div><div id="toast"></div>
+ <div class="hint">Joystick: kéo lên = tiến về hướng camera · kéo xuống = lùi · A/D hoặc kéo ngang = rẽ · kéo nền 3D = xoay camera</div><div id="cross"></div><div id="toast"></div>
  <div class="bottom"><div><div style="font-size:10px;letter-spacing:.15em;margin:0 0 7px 5px;color:#e6d9bc">DI CHUYỂN</div><div class="joyWrap" id="joy"><div class="joyKnob" id="knob"></div></div></div>
  <div class="actions"><button class="act" id="meditate">TĨNH TÂM</button><button class="act" id="skill">LINH CHƯỞNG</button><button class="act primary" id="attack">XUẤT KIẾM</button></div></div>
 </div>
@@ -36,14 +36,35 @@ function mesh(g,m,parent=scene){const o=new THREE.Mesh(g,m);o.castShadow=true;o.
 function box(w,h,d,m,x,y,z,parent=scene){const o=mesh(new THREE.BoxGeometry(w,h,d),m,parent);o.position.set(x,y,z);return o}
 function cyl(rt,rb,h,m,x,y,z,parent=scene,n=12){const o=mesh(new THREE.CylinderGeometry(rt,rb,h,n),m,parent);o.position.set(x,y,z);return o}
 function sphere(rx,ry,rz,m,x,y,z,parent=scene){const o=mesh(new THREE.SphereGeometry(1,18,14),m,parent);o.scale.set(rx,ry,rz);o.position.set(x,y,z);return o}
-function heightAt(x,z){return .8*Math.sin(x*.035)*Math.cos(z*.028)+.45*Math.sin(z*.07+x*.018)}
+function heightAt(x,z){
+ let h=.8*Math.sin(x*.035)*Math.cos(z*.028)+.45*Math.sin(z*.07+x*.018);
+ h+=Math.max(0,1-Math.abs(x+75)/65)*Math.max(0,1-Math.abs(z+75)/75)*17;
+ h+=Math.max(0,1-Math.abs(x-95)/55)*Math.max(0,1-Math.abs(z+100)/85)*24;
+ return h;
+}
+const worldColliders=[];
+function addCircleCollider(x,z,r,label='obstacle'){worldColliders.push({type:'circle',x,z,r,label})}
+function addBoxCollider(x,z,hx,hz,label='obstacle'){worldColliders.push({type:'box',x,z,hx,hz,label})}
+function blockedAt(x,z,r=.43){
+ for(const o of worldColliders){
+  if(o.type==='circle'){const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz<(r+o.r)*(r+o.r))return true;}
+  else{const cx=THREE.MathUtils.clamp(x,o.x-o.hx,o.x+o.hx),cz=THREE.MathUtils.clamp(z,o.z-o.hz,o.z+o.hz),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz<r*r)return true;}
+ }
+ return false;
+}
+function moveWithCollision(dx,dz){
+ const r=.43, nx=THREE.MathUtils.clamp(player.position.x+dx,-110,110), nz=THREE.MathUtils.clamp(player.position.z+dz,-135,110);
+ // Resolve axes separately so the character slides along walls instead of sticking.
+ if(!blockedAt(nx,player.position.z,r))player.position.x=nx;
+ if(!blockedAt(player.position.x,nz,r))player.position.z=nz;
+}
 const N=150, size=260, verts=[],inds=[],uv=[];
 for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){const x=(ix/N-.5)*size,z=(iz/N-.5)*size;let h=heightAt(x,z);h+=Math.max(0,1-Math.abs(x+75)/65)*Math.max(0,1-Math.abs(z+75)/75)*17;h+=Math.max(0,1-Math.abs(x-95)/55)*Math.max(0,1-Math.abs(z+100)/85)*24;verts.push(x,h,z);uv.push(ix/N*8,iz/N*8)}
 for(let iz=0;iz<N;iz++)for(let ix=0;ix<N;ix++){let a=iz*(N+1)+ix,b=a+1,c=a+N+1,d=c+1;inds.push(a,c,b,b,c,d)}
 const terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));terrainGeo.setIndex(inds);terrainGeo.computeVertexNormals();const terrain=mesh(terrainGeo,groundMat);terrain.receiveShadow=true;
-function makeTree(x,z,scale=1,pine=true){const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(scale);scene.add(g);cyl(.22,.34,4.8,wood,0,2.4,0,g,9);if(pine){for(let i=0;i<5;i++){const h=3.5+i*.45,rad=2.3-i*.29;const c=mesh(new THREE.ConeGeometry(rad,h,11,3),i%2?leaf:leaf2,g);c.position.y=3.4+i*1.65;c.rotation.y=i*.4}}else{for(let i=0;i<7;i++){const a=i*2.4,r=1.4+(i%3)*.3;sphere(1.7,1.5,1.7,i%2?leaf:leaf2,Math.cos(a)*r,5.7+(i%3)*.7,Math.sin(a)*r,g)}}return g}
+function makeTree(x,z,scale=1,pine=true){const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(scale);scene.add(g);addCircleCollider(x,z,.38*scale,'tree trunk');cyl(.22,.34,4.8,wood,0,2.4,0,g,9);if(pine){for(let i=0;i<5;i++){const h=3.5+i*.45,rad=2.3-i*.29;const c=mesh(new THREE.ConeGeometry(rad,h,11,3),i%2?leaf:leaf2,g);c.position.y=3.4+i*1.65;c.rotation.y=i*.4}}else{for(let i=0;i<7;i++){const a=i*2.4,r=1.4+(i%3)*.3;sphere(1.7,1.5,1.7,i%2?leaf:leaf2,Math.cos(a)*r,5.7+(i%3)*.7,Math.sin(a)*r,g)}}return g}
 for(let i=0;i<70;i++){let a=i*2.399,r=54+(i%9)*7,x=Math.cos(a)*r,z=Math.sin(a)*r-38;if(Math.abs(x)<17&&z>-100&&z<-20)continue;makeTree(x,z,.75+(i%5)*.12,i%4!==0)}
-function makeRock(x,y,z,s=1){const g=new THREE.DodecahedronGeometry(1,2);const o=mesh(g,stoneMat);o.position.set(x,y,z);o.scale.set(s*1.3,s*.8,s);o.rotation.set(.2*x,.13*z,.1*x);return o}
+function makeRock(x,y,z,s=1){const g=new THREE.DodecahedronGeometry(1,2);const o=mesh(g,stoneMat);o.position.set(x,y,z);o.scale.set(s*1.3,s*.8,s);o.rotation.set(.2*x,.13*z,.1*x);addCircleCollider(x,z,s*1.05,'rock');return o}
 for(let i=0;i<36;i++){let a=i*2.4,r=50+(i%6)*8,x=Math.cos(a)*r,z=Math.sin(a)*r-45;makeRock(x,heightAt(x,z)+.8,z,.8+(i%4)*.5)}
 // Ancient mountain ridges
 for(let i=0;i<9;i++){const x=-130+i*32,z=-145-(i%3)*18;const m=mesh(new THREE.ConeGeometry(28+(i%3)*9,60+(i%4)*17,9,4),mat(i%2?0x68736f:0x596762,1));m.position.set(x,22,z);m.rotation.z=(i%2?-.08:.07)}
@@ -53,7 +74,7 @@ for(let i=0;i<4;i++)box(19-i*1.8,.7,3.2,stoneMat,0,1.1+i*.7,-75-i*2.8);
 // Mountain sect gate, wood structure and tiled roof
 const gateZ=-91;
 box(28,1.3,8,darkStone,0,heightAt(0,gateZ)+.7,gateZ);
-for(const x of [-10.5,10.5]){box(1.45,17,1.6,wood,x,9.4,gateZ);box(2.1,.45,2.2,gold,x,17.8,gateZ);box(1.9,1.2,1.9,woodLight,x,19,gateZ)}
+for(const x of [-10.5,10.5]){addBoxCollider(x,gateZ,.78,.86,'mountain gate pillar');box(1.45,17,1.6,wood,x,9.4,gateZ);box(2.1,.45,2.2,gold,x,17.8,gateZ);box(1.9,1.2,1.9,woodLight,x,19,gateZ)}
 box(26,1.25,2.3,woodLight,0,18.5,gateZ);box(30,.8,5,roofMat,0,20.1,gateZ);
 for(let i=0;i<13;i++){const tile=box(2.25,.24,5.6,roofMat,-13.5+i*2.25,20.55,gateZ);tile.rotation.z=(i-6)*-.008}
 for(const x of [-13.8,13.8]){const e=box(2.4,.45,6,woodLight,x,20.4,gateZ);e.rotation.z=x<0?-.08:.08}
@@ -62,12 +83,12 @@ for(const x of [-7,7]){box(.38,2.3,.38,woodLight,x,14.8,gateZ-.9)}
 // Temple behind the gate
 const tz=-122;
 box(32,1.8,25,darkStone,0,heightAt(0,tz)+.9,tz);
-for(const x of [-12,-4,4,12])for(const z of [tz-8,tz+8])cyl(.58,.7,14,wood,x,8,z,scene,14);
+for(const x of [-12,-4,4,12])for(const z of [tz-8,tz+8]){addCircleCollider(x,z,.72,'temple column');cyl(.58,.7,14,wood,x,8,z,scene,14)}
 box(29,1.2,19,wood,0,14,tz);box(36,1.2,26,roofMat,0,15.2,tz);
 for(let i=0;i<17;i++){const tile=box(2.1,.2,28,roofMat,-17+i*2.12,15.75,tz);tile.rotation.z=(i-8)*-.004}
-box(8,8,.55,woodLight,0,5,tz+12.7);box(6,.4,.2,gold,0,8.2,tz+12.35);
+addBoxCollider(0,tz+12.7,4,.32,'temple wall');box(8,8,.55,woodLight,0,5,tz+12.7);box(6,.4,.2,gold,0,8.2,tz+12.35);
 // Lanterns
-function lantern(x,z){const y=heightAt(x,z);cyl(.13,.16,4,wood,x,y+2,z);box(1.15,1.25,1.15,mat(0x6b4d32,.65),x,y+4.5,z);const glow=mesh(new THREE.SphereGeometry(.42,12,10),new THREE.MeshBasicMaterial({color:0xffc879}),scene);glow.position.set(x,y+4.5,z);const l=new THREE.PointLight(0xffbd70,1.1,17);l.position.copy(glow.position);scene.add(l);box(1.45,.18,1.45,woodLight,x,y+5.25,z)}
+function lantern(x,z){const y=heightAt(x,z);addCircleCollider(x,z,.28,'lantern post');cyl(.13,.16,4,wood,x,y+2,z);box(1.15,1.25,1.15,mat(0x6b4d32,.65),x,y+4.5,z);const glow=mesh(new THREE.SphereGeometry(.42,12,10),new THREE.MeshBasicMaterial({color:0xffc879}),scene);glow.position.set(x,y+4.5,z);const l=new THREE.PointLight(0xffbd70,1.1,17);l.position.copy(glow.position);scene.add(l);box(1.45,.18,1.45,woodLight,x,y+5.25,z)}
 lantern(-15,-82);lantern(15,-82);
 // Player rig
 const player=new THREE.Group();scene.add(player);player.position.set(0,heightAt(0,23),23);
@@ -91,9 +112,14 @@ const arms=[];
 for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.49,1.55,0);torso.add(arm);const sleeve=mesh(new THREE.CapsuleGeometry(.16,.42,4,10),robeMat,arm);sleeve.rotation.z=side*-.25;sleeve.position.y=-.27;const hand=sphere(.105,.12,.1,skin,side*.025,-.66,.02,arm);arms.push(arm)}
 const legs=[];
 for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.23,.53,0);rig.add(leg);const pants=mesh(new THREE.CapsuleGeometry(.19,.52,4,10),mat(0x242c30,.95),leg);pants.position.y=-.25;const boot=mesh(new THREE.CylinderGeometry(.17,.2,.32,12),wood,leg);boot.position.set(0,-.68,.07);legs.push(leg)}
-// Sword sheath on back
-const sheath=mesh(new THREE.CylinderGeometry(.045,.07,1.45,10),wood,rig);sheath.position.set(.38,1.25,-.28);sheath.rotation.z=-.42;
-const blade=mesh(new THREE.CylinderGeometry(.018,.035,1.35,8),gold,rig);blade.position.set(.38,1.3,-.33);blade.rotation.z=-.42;
+// Sheathed sword plus a hand-held blade for readable melee animation.
+const sheath=mesh(new THREE.CylinderGeometry(.045,.07,1.35,10),wood,rig);sheath.position.set(-.34,1.2,-.27);sheath.rotation.z=.42;
+const handSword=new THREE.Group();arms[1].add(handSword);handSword.position.set(.02,-.69,.04);handSword.rotation.x=-.16;
+const swordGrip=mesh(new THREE.CylinderGeometry(.035,.04,.22,8),wood,handSword);swordGrip.position.y=-.02;
+const swordGuard=mesh(new THREE.BoxGeometry(.25,.055,.07),gold,handSword);swordGuard.position.y=-.15;
+const swordBlade=mesh(new THREE.ConeGeometry(.095,.92,8),mat(0xd6e0e0,.25,.75),handSword);swordBlade.position.y=-.62;swordBlade.rotation.x=Math.PI;
+const swordEdge=mesh(new THREE.BoxGeometry(.018,.78,.025),mat(0xf4f0d8,.2,.85),handSword);swordEdge.position.set(.025,-.59,.075);
+
 // Spirit wolf
 const enemy=new THREE.Group();scene.add(enemy);enemy.position.set(8,heightAt(8,-1),-1);
 const wolfMat=mat(0x555e59,.65),glowMat=new THREE.MeshStandardMaterial({color:0x8bd7c9,emissive:0x276e69,emissiveIntensity:1.5,roughness:.3});
@@ -101,6 +127,74 @@ sphere(.72,.42,1.05,wolfMat,0,.85,0,enemy);sphere(.46,.38,.48,wolfMat,0,1.05,.85
 const tail=mesh(new THREE.CapsuleGeometry(.12,.65,4,8),wolfMat,enemy);tail.position.set(0,1.08,-1.02);tail.rotation.x=-.7;
 const wolfLegs=[];for(const x of [-.42,.42])for(const z of [-.62,.62]){const l=mesh(new THREE.CapsuleGeometry(.12,.5,3,8),wolfMat,enemy);l.position.set(x,.38,z);wolfLegs.push(l)}
 let hp=100,qi=35,realm=1,enemyHp=100,attackCd=0,skillCd=0,meditating=false,jumpV=0,onGround=true,walk=0;
+let currentAction=null;
+const particles=[],projectiles=[],slashFx=[],ringFx=[];
+function spawnBurst(pos,color=0x9bd9d0,count=22,power=3){
+ for(let i=0;i<count;i++){
+  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,depthWrite:false});
+  const p=mesh(new THREE.SphereGeometry(.045+Math.random()*.035,8,6),material);
+  p.position.copy(pos);
+  const v=new THREE.Vector3((Math.random()-.5)*power,Math.random()*power*.8,(Math.random()-.5)*power);
+  particles.push({p,v,life:.5+Math.random()*.4,max:.9});
+ }
+}
+function spawnGroundRing(pos,color=0x8bd7c9){
+ const ring=mesh(new THREE.TorusGeometry(.55,.035,8,36),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,depthWrite:false}));
+ ring.position.copy(pos);ring.rotation.x=Math.PI/2;
+ ringFx.push({mesh:ring,life:.55,max:.55});
+}
+function spawnSlash(){
+ const g=new THREE.Group();scene.add(g);g.position.copy(player.position);g.position.y+=.1;g.rotation.y=player.rotation.y;
+ const points=[[-.88,1.02,.78],[-.72,1.48,.95],[-.28,1.83,1.12],[.25,1.86,1.12],[.72,1.45,.92],[.88,1.02,.72]].map(v=>new THREE.Vector3(...v));
+ const curve=new THREE.CatmullRomCurve3(points);
+ const material=new THREE.MeshBasicMaterial({color:0xffe0a0,transparent:true,opacity:.95,depthWrite:false});
+ const arc=mesh(new THREE.TubeGeometry(curve,28,.032,8,false),material,g);
+ const inner=new THREE.Mesh(new THREE.TubeGeometry(curve,28,.012,6,false),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}));g.add(inner);
+ slashFx.push({group:g,life:.28,max:.28});
+ spawnBurst(player.position.clone().add(new THREE.Vector3(0,1.35,0)),0xffd58a,10,1.8);
+}
+function spawnQiProjectile(){
+ const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+ const origin=player.position.clone().add(new THREE.Vector3(0,1.3,0)).addScaledVector(forward,.75);
+ const toEnemy=enemy.position.clone().add(new THREE.Vector3(0,.9,0)).sub(origin);
+ const aimed=enemyHp>0&&toEnemy.length()<18&&forward.dot(toEnemy.clone().normalize())>.28;
+ const direction=aimed?toEnemy.normalize():forward.clone();
+ const g=new THREE.Group();
+ const core=mesh(new THREE.SphereGeometry(.22,20,16),new THREE.MeshStandardMaterial({color:0xb4ffe9,emissive:0x35bd9e,emissiveIntensity:2.8,roughness:.2,transparent:true,opacity:.96}),g);
+ const shell=mesh(new THREE.SphereGeometry(.34,16,12),new THREE.MeshBasicMaterial({color:0x79e8d1,wireframe:true,transparent:true,opacity:.55,depthWrite:false}),g);
+ const ring=mesh(new THREE.TorusGeometry(.39,.018,8,32),new THREE.MeshBasicMaterial({color:0xd5fff4,transparent:true,opacity:.9}),g);ring.rotation.x=Math.PI/2;
+ g.position.copy(origin);scene.add(g);
+ projectiles.push({group:g,direction,speed:15,life:1.45,aimed,spin:0});
+ spawnBurst(origin,0x9cf5df,8,1.2);
+}
+function updateEffects(dt){
+ for(let i=particles.length-1;i>=0;i--){const a=particles[i];a.life-=dt;a.p.position.addScaledVector(a.v,dt);a.v.y-=3.2*dt;a.p.material.opacity=Math.max(0,a.life/a.max);a.p.scale.multiplyScalar(Math.max(.2,1-dt*1.2));if(a.life<=0){scene.remove(a.p);a.p.geometry.dispose();a.p.material.dispose();particles.splice(i,1)}}
+ for(let i=projectiles.length-1;i>=0;i--){const a=projectiles[i];a.life-=dt;a.group.position.addScaledVector(a.direction,a.speed*dt);a.spin+=dt*5;a.group.rotation.z=a.spin;a.group.rotation.x=a.spin*.6;
+  const hit=a.aimed&&enemyHp>0&&a.group.position.distanceTo(enemy.position.clone().add(new THREE.Vector3(0,.9,0)))<1.05;
+  if(hit){enemyHp=Math.max(0,enemyHp-38);const away=enemy.position.clone().sub(player.position);away.y=0;if(away.lengthSq()>0)enemy.position.addScaledVector(away.normalize(),.85);spawnBurst(a.group.position,0x9ef5df,30,4.2);spawnGroundRing(enemy.position.clone().add(new THREE.Vector3(0,.15,0)));if(enemyHp===0){qi=Math.min(100,qi+15);toast('Linh thú bị đánh bại · + linh lực')}updateHud();a.life=0}
+  if(a.life<=0){scene.remove(a.group);a.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material.dispose)o.material.dispose()}});projectiles.splice(i,1)}
+ }
+ for(let i=slashFx.length-1;i>=0;i--){const a=slashFx[i];a.life-=dt;a.group.scale.setScalar(1+a.life*.12);a.group.traverse(o=>{if(o.material)o.material.opacity=Math.max(0,a.life/a.max)});if(a.life<=0){scene.remove(a.group);a.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material.dispose)o.material.dispose()}});slashFx.splice(i,1)}}
+ for(let i=ringFx.length-1;i>=0;i--){const a=ringFx[i];a.life-=dt;const k=1+(1-a.life/a.max)*3.5;a.mesh.scale.set(k,k,k);a.mesh.material.opacity=Math.max(0,a.life/a.max);if(a.life<=0){scene.remove(a.mesh);a.mesh.geometry.dispose();a.mesh.material.dispose();ringFx.splice(i,1)}}
+}
+function updateAction(dt){
+ if(!currentAction){torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,0,dt*8);torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,dt*8);return}
+ currentAction.t+=dt;const t=currentAction.t;
+ if(currentAction.type==='attack'){
+  const u=THREE.MathUtils.clamp(t/.62,0,1),s=Math.sin(u*Math.PI);
+  arms[1].rotation.x=-.25-1.25*s;arms[1].rotation.z=.16-.95*s;torso.rotation.y=-.2*s;torso.rotation.x=-.08*s;
+  if(t>.18&&!currentAction.hit){currentAction.hit=true;spawnSlash();const delta=enemy.position.clone().sub(player.position);const d=delta.length();delta.y=0;const facing=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));const inFront=delta.lengthSq()>0&&facing.dot(delta.normalize())>.22;
+   if(enemyHp>0&&d<4.4&&inFront){enemyHp=Math.max(0,enemyHp-26);enemy.position.addScaledVector(facing,.65);spawnBurst(enemy.position.clone().add(new THREE.Vector3(0,1,0)),0xffd49a,18,2.7);if(enemyHp===0){qi=Math.min(100,qi+12);toast('Yêu thú bị đánh bại · + linh thạch')}else toast('Kiếm đánh trúng mục tiêu');updateHud()}else toast('Kiếm khí xé gió')}
+  if(t>.64){currentAction=null;arms[1].rotation.x=0;arms[1].rotation.z=0;torso.rotation.y=0}
+ }else if(currentAction.type==='cast'){
+  const s=Math.sin(Math.min(1,t/.72)*Math.PI);arms[1].rotation.x=-.35-1.05*s;arms[1].rotation.z=-.25-.3*s;arms[0].rotation.x=-.2- .55*s;torso.rotation.x=-.08*s;
+  if(!currentAction.released&&t>.18){currentAction.released=true;spawnQiProjectile()}
+  if(t>.78){currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0})}
+ }else if(currentAction.type==='meditate'){
+  const s=Math.sin(t*3);rig.position.y=.08+Math.sin(t*2)*.025;arms[0].rotation.z=.75;arms[1].rotation.z=-.75;arms[0].rotation.x=-.1;arms[1].rotation.x=-.1;torso.rotation.x=-.04;
+  if(Math.random()<dt*8)spawnBurst(player.position.clone().add(new THREE.Vector3((Math.random()-.5)*1.4,1+Math.random()*1.8,(Math.random()-.5)*1.4)),0x9edfd2,2,.45);
+ } 
+}
 function updateHud(){$('hpText').textContent=Math.round(hp)+' / 100';$('qiText').textContent=Math.round(qi)+' / 100';$('hpBar').style.width=hp+'%';$('qiBar').style.width=qi+'%';$('realm').textContent='Luyện Khí · Tầng '+realm;$('level').textContent='Yêu thú: '+Math.max(0,Math.ceil(enemyHp))+' sinh lực'}
 let toastTimer;function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.opacity=0,1700)}
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')meditateNow();if(e.code==='KeyF')attackNow();if(e.code==='KeyQ')castSkill();if(e.code==='Space'&&onGround){jumpV=7;onGround=false}});addEventListener('keyup',e=>keys[e.code]=false);
@@ -108,14 +202,40 @@ let joy={x:0,y:0},joyActive=false;const joyEl=$('joy'),knob=$('knob');
 function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),k=Math.min(1,max/(len||1));joy.x=dx*k/max;joy.y=dy*k/max;knob.style.left=(50+joy.x*34)+'%';knob.style.top=(50+joy.y*34)+'%'}
 joyEl.addEventListener('pointerdown',e=>{joyActive=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(joyActive)joyMove(e)});function joyEnd(){joyActive=false;joy.x=joy.y=0;knob.style.left='50%';knob.style.top='50%'}joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 let camYaw=0,camPitch=.24,drag=null;renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;camYaw-=(e.clientX-drag.x)*.005;camPitch=THREE.MathUtils.clamp(camPitch+(e.clientY-drag.y)*.003,-.05,.75);drag.x=e.clientX;drag.y=e.clientY});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{camera.userData.dist=THREE.MathUtils.clamp((camera.userData.dist||8)+e.deltaY*.008,5,14)},{passive:true});camera.userData.dist=8.5;
-function meditateNow(){if(meditating)return;meditating=true;toast('Tĩnh tâm hấp thu linh khí…');setTimeout(()=>{qi=Math.min(100,qi+24);if(qi>=100&&realm<9){realm++;qi=20;toast('Đột phá! Luyện Khí tầng '+realm)}else toast('+24 linh lực');meditating=false;updateHud()},2100)}
-function attackNow(){if(attackCd>0)return;attackCd=.55;rig.rotation.y+=0;toast('Kiếm khí xuất chiêu');const d=player.position.distanceTo(enemy.position);if(d<4.4){enemyHp-=24;enemy.position.x+=Math.sign(enemy.position.x-player.position.x)*.7;if(enemyHp<=0){enemyHp=0;toast('Yêu thú bị đánh bại · + linh thạch');qi=Math.min(100,qi+12);setTimeout(()=>{enemyHp=100;enemy.position.set(player.position.x+9,heightAt(player.position.x+9,player.position.z-3),player.position.z-3)},3500)}}updateHud()}
-function castSkill(){if(skillCd>0)return;if(qi<18){toast('Linh lực không đủ');return}qi-=18;skillCd=1.2;toast('Thanh Mộc Linh Chưởng!');const d=player.position.distanceTo(enemy.position);if(d<10){enemyHp-=38;if(enemyHp<=0){enemyHp=0;qi=Math.min(100,qi+15);toast('Linh chưởng trúng đích!')}}const pulse=mesh(new THREE.SphereGeometry(1,20,16),new THREE.MeshBasicMaterial({color:0x8be0c7,transparent:true,opacity:.35,wireframe:true}));pulse.position.copy(player.position).add(new THREE.Vector3(0,1.2,0));pulse.scale.setScalar(.5);let t=0;function expand(){t+=.06;pulse.scale.setScalar(.5+t*3);pulse.material.opacity=Math.max(0,.35-t*.07);if(t<5)requestAnimationFrame(expand);else{scene.remove(pulse);pulse.geometry.dispose();pulse.material.dispose()}}expand();updateHud()}
+function meditateNow(){if(meditating)return;meditating=true;currentAction={type:'meditate',t:0};toast('Tĩnh tâm hấp thu linh khí…');setTimeout(()=>{qi=Math.min(100,qi+24);if(qi>=100&&realm<9){realm++;qi=20;toast('Đột phá! Luyện Khí tầng '+realm)}else toast('+24 linh lực');meditating=false;currentAction=null;arms.forEach(a=>{a.rotation.x=0;a.rotation.z=0});rig.position.y=0;updateHud()},2100)}
+function attackNow(){if(attackCd>0||meditating)return;attackCd=.68;currentAction={type:'attack',t:0,hit:false}}
+function castSkill(){if(skillCd>0||meditating)return;if(qi<18){toast('Linh lực không đủ');return}qi-=18;skillCd=1.15;currentAction={type:'cast',t:0,released:false};toast('Thanh Mộc Linh Chưởng!');updateHud()}
 $('attack').onclick=attackNow;$('skill').onclick=castSkill;$('meditate').onclick=meditateNow;
 let last=performance.now();const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);attackCd=Math.max(0,attackCd-dt);skillCd=Math.max(0,skillCd-dt);
-let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,iz=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy.y;const input=new THREE.Vector2(ix,iz);if(input.length()>1)input.normalize();const speed=keys.ShiftLeft?7.8:4.8;const forward=new THREE.Vector3(Math.sin(camYaw),0,Math.cos(camYaw)),right=new THREE.Vector3(forward.z,0,-forward.x);const move=right.multiplyScalar(input.x).add(forward.multiplyScalar(-input.y));if(move.lengthSq()>.001){move.normalize();player.position.addScaledVector(move,speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-110,110);player.position.z=THREE.MathUtils.clamp(player.position.z,-135,110);player.rotation.y=Math.atan2(move.x,move.z);walk+=dt*speed*1.7;rig.position.y=Math.abs(Math.sin(walk))*0.055;legs[0].rotation.x=Math.sin(walk)*.52;legs[1].rotation.x=-Math.sin(walk)*.52;arms[0].rotation.x=-Math.sin(walk)*.35;arms[1].rotation.x=Math.sin(walk)*.35}else{rig.position.y=THREE.MathUtils.lerp(rig.position.y,0,dt*8);legs.forEach(l=>l.rotation.x=THREE.MathUtils.lerp(l.rotation.x,0,dt*8));arms.forEach(a=>a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,0,dt*8))}
+let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,forwardInput=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
+const input=new THREE.Vector2(ix,forwardInput);if(input.length()>1)input.normalize();
+const speed=keys.ShiftLeft?7.2:4.6;
+const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw)),right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
+const move=right.multiplyScalar(input.x).add(forward.multiplyScalar(input.y));
+const moving=move.lengthSq()>.001;
+if(moving){
+ move.normalize();moveWithCollision(move.x*speed*dt,move.z*speed*dt);
+ const wantedYaw=Math.atan2(move.x,move.z);let yawDiff=((wantedYaw-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+ player.rotation.y+=yawDiff*Math.min(1,dt*13);
+ walk+=dt*speed*1.8;
+ const gait=Math.sin(walk),runBlend=keys.ShiftLeft?1:.0;
+ rig.position.y=Math.abs(Math.sin(walk*2))*(.035+.018*runBlend);
+ rig.rotation.x=-.035-.045*runBlend;
+ legs[0].rotation.x=gait*(.58+.12*runBlend);legs[1].rotation.x=-gait*(.58+.12*runBlend);
+ legs[0].rotation.z=Math.max(0,gait)*.06;legs[1].rotation.z=Math.max(0,-gait)*.06;
+ arms[0].rotation.x=-gait*.42;arms[1].rotation.x=gait*.42;
+ torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,-input.x*.055,dt*8);
+}else{
+ rig.position.y=THREE.MathUtils.lerp(rig.position.y,0,dt*8);rig.rotation.x=THREE.MathUtils.lerp(rig.rotation.x,0,dt*8);
+ legs.forEach(l=>{l.rotation.x=THREE.MathUtils.lerp(l.rotation.x,0,dt*10);l.rotation.z=THREE.MathUtils.lerp(l.rotation.z,0,dt*10)});
+ arms.forEach(a=>{a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,0,dt*8);a.rotation.z=THREE.MathUtils.lerp(a.rotation.z,0,dt*8)});
+ torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,dt*8);
+}
+updateAction(dt);
+
 if(!onGround){jumpV-=18*dt;player.position.y+=jumpV*dt;if(player.position.y<=heightAt(player.position.x,player.position.z)){player.position.y=heightAt(player.position.x,player.position.z);jumpV=0;onGround=true}}else player.position.y=heightAt(player.position.x,player.position.z);
-const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);wolfLegs.forEach((l,i)=>l.rotation.x=Math.sin(clock.elapsedTime*5+i%2*Math.PI)*.25);
+const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);wolfLegs.forEach((l,i)=>{l.rotation.x=Math.sin(clock.elapsedTime*6+(i%2)*Math.PI)*.3;l.rotation.z=Math.sin(clock.elapsedTime*3+i)*.035});
+updateEffects(dt);
 if(enemy.position.distanceTo(player.position)<2.25&&Math.random()<dt*.7){hp=Math.max(0,hp-5);updateHud();if(hp===0){toast('Bạn đã trọng thương · hãy tĩnh tâm');hp=100;player.position.set(0,heightAt(0,23),23);updateHud()}}
 const target=player.position.clone().add(new THREE.Vector3(0,1.35,0));const dist=camera.userData.dist;const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,target.y+2.4+Math.sin(camPitch)*dist,target.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target);
 renderer.render(scene,camera)}
