@@ -50,6 +50,7 @@ function blockedAt(x,z,r=.43){
   if(o.type==='circle'){const dx=x-o.x,dz=z-o.z;if(dx*dx+dz*dz<(r+o.r)*(r+o.r))return true;}
   else{const cx=THREE.MathUtils.clamp(x,o.x-o.hx,o.x+o.hx),cz=THREE.MathUtils.clamp(z,o.z-o.hz,o.z+o.hz),dx=x-cx,dz=z-cz;if(dx*dx+dz*dz<r*r)return true;}
  }
+ if(enemyHp>0){const dx=x-enemy.position.x,dz=z-enemy.position.z;if(dx*dx+dz*dz<(r+.72)*(r+.72))return true;}
  return false;
 }
 function moveWithCollision(dx,dz){
@@ -207,7 +208,7 @@ function attackNow(){if(attackCd>0||meditating)return;attackCd=.68;currentAction
 function castSkill(){if(skillCd>0||meditating)return;if(qi<18){toast('Linh lực không đủ');return}qi-=18;skillCd=1.15;currentAction={type:'cast',t:0,released:false};toast('Thanh Mộc Linh Chưởng!');updateHud()}
 $('attack').onclick=attackNow;$('skill').onclick=castSkill;$('meditate').onclick=meditateNow;
 let last=performance.now();const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);attackCd=Math.max(0,attackCd-dt);skillCd=Math.max(0,skillCd-dt);
-let ix=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,forwardInput=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
+let ix=meditating?0:(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,forwardInput=meditating?0:(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
 const input=new THREE.Vector2(ix,forwardInput);if(input.length()>1)input.normalize();
 const speed=keys.ShiftLeft?7.2:4.6;
 const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw)),right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
