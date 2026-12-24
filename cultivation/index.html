@@ -246,6 +246,44 @@ function updateEffects(dt){
  for(let i=slashFx.length-1;i>=0;i--){const a=slashFx[i];a.life-=dt;a.group.scale.setScalar(1+a.life*.12);a.group.traverse(o=>{if(o.material)o.material.opacity=Math.max(0,a.life/a.max)});if(a.life<=0){scene.remove(a.group);a.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material.dispose)o.material.dispose()}});slashFx.splice(i,1)}}
  for(let i=ringFx.length-1;i>=0;i--){const a=ringFx[i];a.life-=dt;const k=1+(1-a.life/a.max)*3.5;a.mesh.scale.set(k,k,k);a.mesh.material.opacity=Math.max(0,a.life/a.max);if(a.life<=0){scene.remove(a.mesh);a.mesh.geometry.dispose();a.mesh.material.dispose();ringFx.splice(i,1)}}
 }
+async function initPhysicsWorld(){
+ try{
+  const mod=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm');
+  const R=mod.default||mod;await R.init();physicsAPI=R;
+  physicsWorld=new R.World({x:0,y:-9.81,z:0});physicsWorld.timestep=1/60;
+  const terrainBody=physicsWorld.createRigidBody(R.RigidBodyDesc.fixed());
+  physicsWorld.createCollider(R.ColliderDesc.trimesh(new Float32Array(verts),new Uint32Array(inds)).setFriction(1.05).setRestitution(0),terrainBody);
+  for(const o of worldColliders){
+   const body=physicsWorld.createRigidBody(R.RigidBodyDesc.fixed());let shape;
+   if(o.type==='circle'){
+    if(o.label==='tree trunk')shape=R.ColliderDesc.cylinder(2.35,Math.max(.18,o.r)).setTranslation(o.x,heightAt(o.x,o.z)+2.35,o.z);
+    else if(o.label==='temple column')shape=R.ColliderDesc.cylinder(7,Math.max(.25,o.r)).setTranslation(o.x,heightAt(o.x,o.z)+7,o.z);
+    else if(o.label==='lantern post')shape=R.ColliderDesc.cylinder(2,Math.max(.12,o.r)).setTranslation(o.x,heightAt(o.x,o.z)+2,o.z);
+    else shape=R.ColliderDesc.ball(Math.max(.2,o.r)).setTranslation(o.x,heightAt(o.x,o.z)+Math.max(.2,o.r)*.65,o.z);
+   }else{
+    const gate=o.label==='mountain gate pillar',halfY=gate?8.5:4.1,baseY=gate?heightAt(o.x,o.z):heightAt(0,tz);
+    shape=R.ColliderDesc.cuboid(o.hx,halfY,o.hz).setTranslation(o.x,baseY+halfY,o.z);
+   }
+   physicsWorld.createCollider(shape.setFriction(.92).setRestitution(.02),body);
+  }
+  playerBody=physicsWorld.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,player.position.y+.82,player.position.z));
+  playerCollider=physicsWorld.createCollider(R.ColliderDesc.capsule(.46,.31).setFriction(.05).setRestitution(0),playerBody);
+  physicsController=physicsWorld.createCharacterController(.025);
+  physicsController.setMaxSlopeClimbAngle(40*Math.PI/180);physicsController.setMinSlopeSlideAngle(48*Math.PI/180);
+  if(physicsController.setCharacterMass)physicsController.setCharacterMass(70);
+  if(physicsController.setApplyImpulsesToDynamicBodies)physicsController.setApplyImpulsesToDynamicBodies(true);
+  enemyBody=physicsWorld.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(enemy.position.x,enemy.position.y+.72,enemy.position.z));
+  physicsWorld.createCollider(R.ColliderDesc.capsule(.25,.43).setFriction(.65),enemyBody);
+  const loose=[[-4,18],[-2.3,15],[3.8,17],[5.5,13]];
+  loose.forEach(([x,z],i)=>{
+   const r=.32+(i%2)*.08,g=mesh(new THREE.DodecahedronGeometry(r,1),stoneMat);g.position.set(x,heightAt(x,z)+r,z);g.rotation.set(i*.2,i*.8,.1);
+   const body=physicsWorld.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(g.position.x,g.position.y,g.position.z).setLinearDamping(.45).setAngularDamping(.72));
+   physicsWorld.createCollider(R.ColliderDesc.ball(r).setDensity(3.5).setFriction(1).setRestitution(.12),body);
+   physicalProps.push({mesh:g,body});
+  });
+  physicsReady=true;toast('Hệ vật lý địa hình đã sẵn sàng');
+ }catch(err){console.warn('Rapier physics unavailable; fallback active.',err);physicsReady=false;toast('Không tải được mô-đun vật lý · dùng dự phòng')}
+}
 function updateAction(dt){
  if(!currentAction){torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,0,dt*8);torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,dt*8);return}
  currentAction.t+=dt;const t=currentAction.t;
@@ -275,6 +313,7 @@ function meditateNow(){if(meditating)return;meditating=true;currentAction={type:
 function attackNow(){if(attackCd>0||meditating)return;attackCd=.68;currentAction={type:'attack',t:0,hit:false}}
 function castSkill(){if(skillCd>0||meditating)return;if(qi<18){toast('Linh lực không đủ');return}qi-=18;skillCd=1.15;currentAction={type:'cast',t:0,released:false};toast('Thanh Mộc Linh Chưởng!');updateHud()}
 $('attack').onclick=attackNow;$('skill').onclick=castSkill;$('meditate').onclick=meditateNow;
+initPhysicsWorld();
 let last=performance.now();const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);attackCd=Math.max(0,attackCd-dt);skillCd=Math.max(0,skillCd-dt);
 let ix=meditating?0:(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,forwardInput=meditating?0:(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y;
 const input=new THREE.Vector2(ix,forwardInput);if(input.length()>1)input.normalize();
@@ -283,29 +322,44 @@ const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw)),right=new
 const move=right.multiplyScalar(input.x).add(forward.multiplyScalar(input.y));
 const moving=move.lengthSq()>.001;
 if(moving){
- move.normalize();moveWithCollision(move.x*speed*dt,move.z*speed*dt);
+ move.normalize();if(!physicsReady)moveWithCollision(move.x*speed*dt,move.z*speed*dt);
  const wantedYaw=Math.atan2(move.x,move.z);let yawDiff=((wantedYaw-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
  player.rotation.y+=yawDiff*Math.min(1,dt*13);
  walk+=dt*speed*1.8;
  const gait=Math.sin(walk),runBlend=keys.ShiftLeft?1:.0;
- rig.position.y=Math.abs(Math.sin(walk*2))*(.035+.018*runBlend);
- rig.rotation.x=-.035-.045*runBlend;
- legs[0].rotation.x=gait*(.58+.12*runBlend);legs[1].rotation.x=-gait*(.58+.12*runBlend);
- legs[0].rotation.z=Math.max(0,gait)*.06;legs[1].rotation.z=Math.max(0,-gait)*.06;
- arms[0].rotation.x=-gait*.42;arms[1].rotation.x=gait*.42;
- torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,-input.x*.055,dt*8);
+ rig.position.y=Math.abs(Math.sin(walk*2))*(.018+.028*runBlend);
+ rig.rotation.x=-.018-.035*runBlend;
+ legs[0].rotation.x=gait*(.34+.16*runBlend);legs[1].rotation.x=-gait*(.34+.16*runBlend);
+ knees[0].rotation.x=Math.max(0,-gait)*(.32+.42*runBlend);knees[1].rotation.x=Math.max(0,gait)*(.32+.42*runBlend);
+ legs[0].rotation.z=Math.max(0,gait)*.035;legs[1].rotation.z=Math.max(0,-gait)*.035;
+ arms[0].rotation.x=-gait*.24;arms[1].rotation.x=gait*.24;
+ arms[0].userData.elbow.rotation.x=Math.max(0,gait)*.18;arms[1].userData.elbow.rotation.x=Math.max(0,-gait)*.18;
+ torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,-input.x*.045,dt*7);
+ torso.rotation.y=THREE.MathUtils.lerp(torso.rotation.y,Math.sin(walk)*.018,dt*5);
 }else{
  rig.position.y=THREE.MathUtils.lerp(rig.position.y,0,dt*8);rig.rotation.x=THREE.MathUtils.lerp(rig.rotation.x,0,dt*8);
- legs.forEach(l=>{l.rotation.x=THREE.MathUtils.lerp(l.rotation.x,0,dt*10);l.rotation.z=THREE.MathUtils.lerp(l.rotation.z,0,dt*10)});
- arms.forEach(a=>{a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,0,dt*8);a.rotation.z=THREE.MathUtils.lerp(a.rotation.z,0,dt*8)});
- torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,dt*8);
+ legs.forEach((l,i)=>{l.rotation.x=THREE.MathUtils.lerp(l.rotation.x,Math.sin(clock.elapsedTime*1.8+i)*.012,dt*7);l.rotation.z=THREE.MathUtils.lerp(l.rotation.z,0,dt*8);knees[i].rotation.x=THREE.MathUtils.lerp(knees[i].rotation.x,0,dt*8)});
+ arms.forEach(a=>{a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,0,dt*7);a.rotation.z=THREE.MathUtils.lerp(a.rotation.z,0,dt*7);a.userData.elbow.rotation.x=THREE.MathUtils.lerp(a.userData.elbow.rotation.x,0,dt*7)});
+ torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,dt*7);torso.rotation.y=THREE.MathUtils.lerp(torso.rotation.y,0,dt*7);
+ torso.position.y=Math.sin(clock.elapsedTime*1.65)*.006;headPivot.rotation.z=THREE.MathUtils.lerp(headPivot.rotation.z,Math.sin(clock.elapsedTime*.8)*.012,dt*3);
 }
 updateAction(dt);
 
-if(!onGround){jumpV-=18*dt;player.position.y+=jumpV*dt;if(player.position.y<=heightAt(player.position.x,player.position.z)){player.position.y=heightAt(player.position.x,player.position.z);jumpV=0;onGround=true}}else player.position.y=heightAt(player.position.x,player.position.z);
-const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);wolfLegs.forEach((l,i)=>{l.rotation.x=Math.sin(clock.elapsedTime*6+(i%2)*Math.PI)*.3;l.rotation.z=Math.sin(clock.elapsedTime*3+i)*.035});
+if(physicsReady){
+ if(!onGround)jumpV-=18*dt;else if(jumpV<0)jumpV=0;
+ const wantedY=onGround?0:jumpV*dt;
+ physicsController.computeColliderMovement(playerCollider,{x:move.x*speed*dt,y:wantedY,z:move.z*speed*dt});
+ const corrected=physicsController.computedMovement(),current=playerBody.translation();
+ playerBody.setNextKinematicTranslation({x:current.x+corrected.x,y:current.y+corrected.y,z:current.z+corrected.z});
+ physicsWorld.timestep=dt;physicsWorld.step();
+ const p=playerBody.translation();player.position.set(p.x,p.y-.82,p.z);onGround=physicsController.computedGrounded();if(onGround&&jumpV<0)jumpV=0;
+ for(const prop of physicalProps){const q=prop.body.translation(),r=prop.body.rotation();prop.mesh.position.set(q.x,q.y,q.z);prop.mesh.quaternion.set(r.x,r.y,r.z,r.w)}
+}else{
+ if(!onGround){jumpV-=18*dt;player.position.y+=jumpV*dt;if(player.position.y<=heightAt(player.position.x,player.position.z)){player.position.y=heightAt(player.position.x,player.position.z);jumpV=0;onGround=true}}else player.position.y=heightAt(player.position.x,player.position.z);
+}
+const toPlayer=player.position.clone().sub(enemy.position);if(toPlayer.length()>2.3&&toPlayer.length()<30){toPlayer.y=0;toPlayer.normalize();enemy.position.addScaledVector(toPlayer,dt*1.05);enemy.rotation.y=Math.atan2(toPlayer.x,toPlayer.z)}enemy.position.y=heightAt(enemy.position.x,enemy.position.z);if(enemyBody)enemyBody.setTranslation({x:enemy.position.x,y:enemy.position.y+.72,z:enemy.position.z},true);wolfLegs.forEach((l,i)=>{l.rotation.x=Math.sin(clock.elapsedTime*6+(i%2)*Math.PI)*.3;l.rotation.z=Math.sin(clock.elapsedTime*3+i)*.035});
 updateEffects(dt);
-if(enemy.position.distanceTo(player.position)<2.25&&Math.random()<dt*.7){hp=Math.max(0,hp-5);updateHud();if(hp===0){toast('Bạn đã trọng thương · hãy tĩnh tâm');hp=100;player.position.set(0,heightAt(0,23),23);updateHud()}}
+if(enemy.position.distanceTo(player.position)<2.25&&Math.random()<dt*.7){hp=Math.max(0,hp-5);updateHud();if(hp===0){toast('Bạn đã trọng thương · hãy tĩnh tâm');hp=100;player.position.set(0,heightAt(0,23),23);if(physicsReady)playerBody.setTranslation({x:0,y:heightAt(0,23)+.82,z:23},true);updateHud()}}
 const target=player.position.clone().add(new THREE.Vector3(0,1.35,0));const dist=camera.userData.dist;const desired=new THREE.Vector3(target.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,target.y+2.4+Math.sin(camPitch)*dist,target.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target);
 renderer.render(scene,camera)}
 updateHud();animate();$('loading').style.display='none';
