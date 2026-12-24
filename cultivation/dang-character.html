@@ -30,7 +30,7 @@ button:active{transform:scale(.98)}button.active{background:#6a4e8c;border-color
 </head>
 <body>
 <div id="stage"></div>
-<div id="loading">ĐANG DỰNG MÔ HÌNH 3D…</div>
+<div id="loading"><div style="text-align:center;padding:24px">ĐANG DỰNG MÔ HÌNH 3D…<div id="loadError" style="display:none;margin-top:14px;max-width:290px;font-size:11px;line-height:1.5;color:#ffb5b5;letter-spacing:0">Không tải được thư viện 3D. Hãy tải lại trang hoặc mở bằng Chrome.</div></div></div>
 <header id="top"><div class="kicker">THE HOW · PLAYER CHARACTER</div><h1>TRẦN TẤN ĐĂNG</h1><div id="subtitle">Character study · realistic proportions · prototype 001</div></header>
 <div id="status">VIEW <span id="viewName">FRONT</span> · DRAG TO ORBIT · PINCH TO ZOOM</div>
 <aside id="panel"><div class="panelTitle">MODEL INSPECTOR</div><div class="controls">
@@ -40,6 +40,7 @@ button:active{transform:scale(.98)}button.active{background:#6a4e8c;border-color
 <button id="motion" class="wide active">ANIMATION IDLE: ON</button>
 </div></aside>
 <div id="notes">Bản dựng tập trung vào đúng silhouette và trang phục trong hồ sơ tham chiếu: tóc đen nhiều lớp, hoa tím, sơ mi trắng, cà vạt đen, huy hiệu ngực, quần tối màu và sneaker buộc dây.</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
@@ -253,5 +254,6 @@ document.querySelector('#motion').onclick=()=>{idle=!idle;document.querySelector
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 setTimeout(()=>document.querySelector('#loading').classList.add('hide'),450);
 </script>
+<script>window.addEventListener("error",()=>{const e=document.querySelector("#loadError");if(e){e.style.display="block";document.querySelector("#loading").style.opacity="1";}});window.addEventListener("unhandledrejection",()=>{const e=document.querySelector("#loadError");if(e){e.style.display="block";document.querySelector("#loading").style.opacity="1";}});</script>
 </body>
 </html>
