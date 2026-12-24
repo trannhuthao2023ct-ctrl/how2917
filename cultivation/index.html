@@ -54,13 +54,22 @@ function blockedAt(x,z,r=.43){
  return false;
 }
 function moveWithCollision(dx,dz){
- const r=.43, nx=THREE.MathUtils.clamp(player.position.x+dx,-110,110), nz=THREE.MathUtils.clamp(player.position.z+dz,-135,110);
- // Resolve axes separately so the character slides along walls instead of sticking.
- if(!blockedAt(nx,player.position.z,r))player.position.x=nx;
- if(!blockedAt(player.position.x,nz,r))player.position.z=nz;
+ const r=.43, startX=player.position.x,startZ=player.position.z;
+ const nx=THREE.MathUtils.clamp(startX+dx,-110,110), nz=THREE.MathUtils.clamp(startZ+dz,-135,110);
+ const currentGround=heightAt(startX,startZ);
+ function canStand(x,z){
+  if(blockedAt(x,z,r))return false;
+  const nextGround=heightAt(x,z),run=Math.hypot(x-startX,z-startZ);
+  // Do not allow a single movement step to tunnel through a cliff face.
+  if(run>.0001&&nextGround-currentGround>Math.max(.16,run*1.15))return false;
+  return true;
+ }
+ // Axis resolution keeps sliding along props; terrain elevation is sampled at the accepted position.
+ if(canStand(nx,startZ))player.position.x=nx;
+ if(canStand(player.position.x,nz))player.position.z=nz;
 }
 const N=150, size=260, verts=[],inds=[],uv=[];
-for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){const x=(ix/N-.5)*size,z=(iz/N-.5)*size;let h=heightAt(x,z);h+=Math.max(0,1-Math.abs(x+75)/65)*Math.max(0,1-Math.abs(z+75)/75)*17;h+=Math.max(0,1-Math.abs(x-95)/55)*Math.max(0,1-Math.abs(z+100)/85)*24;verts.push(x,h,z);uv.push(ix/N*8,iz/N*8)}
+for(let iz=0;iz<=N;iz++)for(let ix=0;ix<=N;ix++){const x=(ix/N-.5)*size,z=(iz/N-.5)*size;const h=heightAt(x,z);verts.push(x,h,z);uv.push(ix/N*8,iz/N*8)}
 for(let iz=0;iz<N;iz++)for(let ix=0;ix<N;ix++){let a=iz*(N+1)+ix,b=a+1,c=a+N+1,d=c+1;inds.push(a,c,b,b,c,d)}
 const terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));terrainGeo.setIndex(inds);terrainGeo.computeVertexNormals();const terrain=mesh(terrainGeo,groundMat);terrain.receiveShadow=true;
 function makeTree(x,z,scale=1,pine=true){const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(scale);scene.add(g);addCircleCollider(x,z,.38*scale,'tree trunk');cyl(.22,.34,4.8,wood,0,2.4,0,g,9);if(pine){for(let i=0;i<5;i++){const h=3.5+i*.45,rad=2.3-i*.29;const c=mesh(new THREE.ConeGeometry(rad,h,11,3),i%2?leaf:leaf2,g);c.position.y=3.4+i*1.65;c.rotation.y=i*.4}}else{for(let i=0;i<7;i++){const a=i*2.4,r=1.4+(i%3)*.3;sphere(1.7,1.5,1.7,i%2?leaf:leaf2,Math.cos(a)*r,5.7+(i%3)*.7,Math.sin(a)*r,g)}}return g}
