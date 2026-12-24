@@ -71,6 +71,8 @@ function heightAt(x,z){
  return h;
 }
 const worldColliders=[];
+let physicsAPI=null,physicsWorld=null,physicsController=null,playerBody=null,playerCollider=null,enemyBody=null,physicsReady=false;
+const physicalProps=[];
 function addCircleCollider(x,z,r,label='obstacle'){worldColliders.push({type:'circle',x,z,r,label})}
 function addBoxCollider(x,z,hx,hz,label='obstacle'){worldColliders.push({type:'box',x,z,hx,hz,label})}
 function blockedAt(x,z,r=.43){
@@ -130,33 +132,62 @@ function lantern(x,z){const y=heightAt(x,z);addCircleCollider(x,z,.28,'lantern p
 lantern(-15,-82);lantern(15,-82);
 // Player rig
 const player=new THREE.Group();scene.add(player);player.position.set(0,heightAt(0,23),23);
-const rig=new THREE.Group();player.add(rig);
+const rig=new THREE.Group();rig.scale.setScalar(.70);rig.position.y=.12;player.add(rig);
 const torso=new THREE.Group();rig.add(torso);
-const robe=mesh(new THREE.CylinderGeometry(.42,.63,1.22,24,3,true),robeMat,torso);robe.position.y=1.12;robe.rotation.y=.08;
-const inner=mesh(new THREE.CylinderGeometry(.18,.26,1.18,16),cloth,torso);inner.position.set(0,1.13,.05);
-const collar=mesh(new THREE.TorusGeometry(.25,.055,8,24),gold,torso);collar.position.set(0,1.72,.02);collar.rotation.x=Math.PI/2;
-box(.7,.1,.1,gold,0,.55,.43,torso);
-const belt=mesh(new THREE.TorusGeometry(.48,.045,8,32),woodLight,torso);belt.position.y=.78;belt.rotation.x=Math.PI/2;
-const sash=mesh(new THREE.BoxGeometry(.18,.9,.08),cloth,torso);sash.position.set(.35,.45,.44);sash.rotation.z=-.18;
-const neck=cyl(.14,.15,.24,skin,0,1.82,0,torso,16);
-sphere(.25,.31,.23,skin,0,2.15,.02,torso);
-const face=mat(0x8e6a57,.9);sphere(.06,.075,.035,face,-.095,2.17,.225,torso);sphere(.06,.075,.035,face,.095,2.17,.225,torso);
-for(const x of [-.09,.09])sphere(.027,.035,.018,mat(0x211d1a,.4),x,2.21,.245,torso);
-sphere(.035,.025,.03,skin,0,2.08,.245,torso);
-const hairCap=sphere(.255,.18,.245,hair,0,2.36,-.005,torso);
-for(let i=0;i<9;i++){const lock=mesh(new THREE.CapsuleGeometry(.025,.28,3,6),hair,torso);const a=i/9*Math.PI*2;lock.position.set(Math.cos(a)*.21,2.23,Math.sin(a)*.19);lock.rotation.z=Math.cos(a)*-.2;lock.rotation.x=Math.sin(a)*.2}
-const topknot=mesh(new THREE.CapsuleGeometry(.055,.3,4,8),hair,torso);topknot.position.set(0,2.61,-.08);topknot.rotation.z=-.18;
+const robeProfile=[new THREE.Vector2(.25,0),new THREE.Vector2(.29,.12),new THREE.Vector2(.33,.38),new THREE.Vector2(.29,.72),new THREE.Vector2(.24,1.03),new THREE.Vector2(.25,1.28),new THREE.Vector2(.34,1.48)];
+const robe=mesh(new THREE.LatheGeometry(robeProfile,48),robeMat,torso);robe.position.y=.28;robe.rotation.y=.04;
+const inner=mesh(new THREE.CylinderGeometry(.17,.22,1.12,24),cloth,torso);inner.position.set(0,1.35,.01);
+const shoulderMantle=mesh(new THREE.SphereGeometry(1,24,18),cloth,torso);shoulderMantle.scale.set(.43,.17,.31);shoulderMantle.position.set(0,1.69,0);
+const collar=mesh(new THREE.TorusGeometry(.205,.035,10,32),gold,torso);collar.position.set(0,1.88,.025);collar.rotation.x=Math.PI/2;
+const belt=mesh(new THREE.TorusGeometry(.33,.035,10,36),woodLight,torso);belt.position.y=1.02;belt.rotation.x=Math.PI/2;
+box(.15,.12,.045,gold,0,1.02,.32,torso);
+const sash=mesh(new THREE.BoxGeometry(.13,.95,.05),cloth,torso);sash.position.set(.25,.66,.29);sash.rotation.z=-.12;
+const hem=mesh(new THREE.TorusGeometry(.34,.018,8,48),gold,torso);hem.position.y=.31;hem.rotation.x=Math.PI/2;
+for(let i=0;i<8;i++){const fold=mesh(new THREE.CapsuleGeometry(.014,.72,3,6),cloth,torso);const an=i/8*Math.PI*2;fold.position.set(Math.cos(an)*.285,.68,Math.sin(an)*.25);fold.rotation.z=Math.cos(an)*.06;fold.rotation.x=Math.sin(an)*.06}
+const neck=cyl(.105,.115,.20,skin,0,1.91,0,torso,20);
+const headPivot=new THREE.Group();headPivot.position.set(0,2.16,0);headPivot.scale.set(.68,.72,.7);torso.add(headPivot);
+sphere(.225,.285,.205,skin,0,0,.015,headPivot);
+const face=mat(0x8e6a57,.9);
+for(const x of [-.082,.082]){
+ sphere(.052,.061,.027,face,x,-.005,.195,headPivot);
+ sphere(.023,.03,.018,mat(0x211d1a,.34),x,-.005,.221,headPivot);
+ sphere(.009,.012,.008,mat(0xf4e7d4,.22),x-.006,.007,.235,headPivot);
+ const brow=mesh(new THREE.CapsuleGeometry(.016,.073,3,6),hair,headPivot);brow.position.set(x,.065,.2);brow.rotation.z=x>0?-.08:.08;
+}
+const nose=mesh(new THREE.ConeGeometry(.03,.09,8),skin,headPivot);nose.position.set(0,-.06,.215);nose.rotation.x=Math.PI/2;
+const mouth=mesh(new THREE.BoxGeometry(.065,.01,.012),face,headPivot);mouth.position.set(0,-.13,.194);
+for(const side of [-1,1])sphere(.052,.068,.035,skin,side*.22,-.01,0,headPivot);
+const hairCap=sphere(.23,.15,.22,hair,0,.205,-.025,headPivot);
+for(let i=0;i<12;i++){const lock=mesh(new THREE.CapsuleGeometry(.016,.22,3,6),hair,headPivot);const an=i/12*Math.PI*2;lock.position.set(Math.cos(an)*.19,.06+Math.max(0,Math.cos(an))*.05,Math.sin(an)*.17);lock.rotation.z=Math.cos(an)*-.25;lock.rotation.x=Math.sin(an)*.2}
+const topknot=mesh(new THREE.CapsuleGeometry(.036,.22,4,8),hair,headPivot);topknot.position.set(0,.39,-.075);topknot.rotation.z=-.18;
 const arms=[];
-for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.49,1.55,0);torso.add(arm);const sleeve=mesh(new THREE.CapsuleGeometry(.16,.42,4,10),robeMat,arm);sleeve.rotation.z=side*-.25;sleeve.position.y=-.27;const hand=sphere(.105,.12,.1,skin,side*.025,-.66,.02,arm);arms.push(arm)}
-const legs=[];
-for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.23,.53,0);rig.add(leg);const pants=mesh(new THREE.CapsuleGeometry(.19,.52,4,10),mat(0x242c30,.95),leg);pants.position.y=-.25;const boot=mesh(new THREE.CylinderGeometry(.17,.2,.32,12),wood,leg);boot.position.set(0,-.68,.07);legs.push(leg)}
+for(const side of [-1,1]){
+ const arm=new THREE.Group();arm.position.set(side*.43,1.68,0);torso.add(arm);
+ sphere(.17,.18,.17,robeMat,0,-.06,0,arm);
+ const upper=mesh(new THREE.CapsuleGeometry(.125,.34,5,12),robeMat,arm);upper.position.set(side*-.02,-.24,0);upper.rotation.z=side*-.12;
+ const elbow=new THREE.Group();elbow.position.set(0,-.46,0);arm.add(elbow);
+ const forearm=mesh(new THREE.CapsuleGeometry(.103,.31,5,12),robeMat,elbow);forearm.position.y=-.19;
+ const cuff=mesh(new THREE.TorusGeometry(.108,.016,8,24),gold,elbow);cuff.position.y=-.34;cuff.rotation.x=Math.PI/2;
+ sphere(.07,.085,.072,skin,0,-.43,.015,elbow);
+ arm.userData.elbow=elbow;arms.push(arm);
+}
+const legs=[],knees=[];
+for(const side of [-1,1]){
+ const leg=new THREE.Group();leg.position.set(side*.20,.98,0);rig.add(leg);
+ const pants=mesh(new THREE.CapsuleGeometry(.14,.34,5,12),mat(0x29343a,.93),leg);pants.position.y=-.24;
+ const knee=new THREE.Group();knee.position.y=-.48;leg.add(knee);
+ const shin=mesh(new THREE.CapsuleGeometry(.115,.23,5,12),mat(0x29343a,.94),knee);shin.position.y=-.17;
+ const boot=mesh(new THREE.CylinderGeometry(.135,.155,.27,18),wood,leg);boot.position.set(0,-.72,.035);
+ sphere(.14,.075,.20,wood,0,-.80,.13,leg);
+ knees.push(knee);legs.push(leg);
+}
 // Sheathed sword plus a hand-held blade for readable melee animation.
-const sheath=mesh(new THREE.CylinderGeometry(.045,.07,1.35,10),wood,rig);sheath.position.set(-.34,1.2,-.27);sheath.rotation.z=.42;
-const handSword=new THREE.Group();arms[1].add(handSword);handSword.position.set(.02,-.69,.04);handSword.rotation.x=-.16;
-const swordGrip=mesh(new THREE.CylinderGeometry(.035,.04,.22,8),wood,handSword);swordGrip.position.y=-.02;
-const swordGuard=mesh(new THREE.BoxGeometry(.25,.055,.07),gold,handSword);swordGuard.position.y=-.15;
-const swordBlade=mesh(new THREE.ConeGeometry(.095,.92,8),mat(0xd6e0e0,.25,.75),handSword);swordBlade.position.y=-.62;swordBlade.rotation.x=Math.PI;
-const swordEdge=mesh(new THREE.BoxGeometry(.018,.78,.025),mat(0xf4f0d8,.2,.85),handSword);swordEdge.position.set(.025,-.59,.075);
+const sheath=mesh(new THREE.CylinderGeometry(.035,.052,1.18,12),wood,rig);sheath.position.set(-.31,1.23,-.24);sheath.rotation.z=.42;
+const handSword=new THREE.Group();arms[1].userData.elbow.add(handSword);handSword.position.set(0,-.46,.035);handSword.rotation.x=-.16;
+const swordGrip=mesh(new THREE.CylinderGeometry(.025,.032,.19,10),wood,handSword);swordGrip.position.y=-.01;
+const swordGuard=mesh(new THREE.BoxGeometry(.23,.045,.055),gold,handSword);swordGuard.position.y=-.12;
+const swordBlade=mesh(new THREE.BoxGeometry(.075,.88,.018),new THREE.MeshStandardMaterial({color:0xdce6e8,metalness:.86,roughness:.19}),handSword);swordBlade.position.set(0,-.58,.015);
+const bladeTip=mesh(new THREE.ConeGeometry(.054,.15,4),new THREE.MeshStandardMaterial({color:0xe9eff1,metalness:.9,roughness:.16}),handSword);bladeTip.position.set(0,-1.08,.015);bladeTip.rotation.z=Math.PI;
 
 // Spirit wolf
 const enemy=new THREE.Group();scene.add(enemy);enemy.position.set(8,heightAt(8,-1),-1);
